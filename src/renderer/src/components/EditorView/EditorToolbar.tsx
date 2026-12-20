@@ -5,10 +5,6 @@ import {
   Button,
   Checkbox,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControl,
   FormControlLabel,
   IconButton,
@@ -236,6 +232,8 @@ export function EditorToolbar({
     <Box
       sx={{
         height: '50px',
+        position: 'relative',
+        zIndex: 5,
         borderTop: 1,
         borderColor: theme.palette.divider,
         display: 'flex',
@@ -243,6 +241,29 @@ export function EditorToolbar({
         justifyContent: 'space-between',
       }}
     >
+      {diagnosticOpen && (
+        <Paper
+          role="status"
+          elevation={8}
+          sx={{
+            position: 'absolute',
+            bottom: '100%',
+            left: 8,
+            p: 1.5,
+            minWidth: 220,
+            maxWidth: 'calc(100% - 16px)',
+            maxHeight: 'min(160px, 35vh)',
+            overflowY: 'auto',
+          }}
+        >
+          <Typography sx={{ fontWeight: 'bold' }}>{diagnosticLabel} 送信診断</Typography>
+          <Typography sx={{ whiteSpace: 'pre-line' }}>{diagnosticText}</Typography>
+          <Typography variant="caption">文章の入力と送信は行いません。</Typography>
+          <Box sx={{ textAlign: 'right' }}>
+            <Button size="small" onClick={() => setDiagnosticOpen(false)}>閉じる</Button>
+          </Box>
+        </Paper>
+      )}
       <Box sx={{ display: 'flex', alignItems: 'center' }}>
         <FormControl>
           <InputLabel size="small" sx={{ fontSize: 15 }}>
@@ -287,16 +308,7 @@ export function EditorToolbar({
             </Button>
           </span>
         </Tooltip>
-        <Dialog open={diagnosticOpen} onClose={() => setDiagnosticOpen(false)}>
-          <DialogTitle>{diagnosticLabel} 送信診断</DialogTitle>
-          <DialogContent>
-            <Typography sx={{ whiteSpace: 'pre-line' }}>{diagnosticText}</Typography>
-            <Typography variant="caption">文章の入力と送信は行いません。</Typography>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setDiagnosticOpen(false)}>閉じる</Button>
-          </DialogActions>
-        </Dialog>
+
         <Tooltip title={`Clear (${commandKey} + Backspace)`} arrow>
           <Button
             ref={clearButtonRef}
