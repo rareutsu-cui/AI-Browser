@@ -6,6 +6,7 @@
 
 #[cfg(target_os = "linux")]
 mod linux_layout;
+mod diagnostics;
 mod keys;
 mod migrate;
 mod state;

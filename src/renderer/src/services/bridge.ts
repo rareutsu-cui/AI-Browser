@@ -201,6 +201,7 @@ export const appBridge = {
     editorFound: boolean;
     sendButtonFound: boolean;
     sendButtonEnabled: boolean;
+    debugLogSaved?: boolean;
   }> => invoke('diagnose_service', { serviceId }),
   /** 表示中のタブにキーを送る。テキスト送信と同じキューなので、送信スクリプトの後に届く */
   sendKeyToView: (keyCode: string, modifiers: string[] = []): void =>

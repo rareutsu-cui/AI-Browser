@@ -151,6 +151,9 @@ export function EditorToolbar({
         `入力欄 ${result.editorFound ? '検出' : '未検出'}`,
         `送信ボタン ${result.sendButtonFound ? '検出' : '未検出'}`,
         `送信ボタンの有効状態 ${result.sendButtonEnabled ? '有効' : '無効または未検出'}`,
+        ...(result.debugLogSaved === undefined ? [] : [
+          result.debugLogSaved ? '診断ログを保存しました。' : '診断ログを保存できませんでした。',
+        ]),
       ].join('\n'));
     } catch (error) {
       setDiagnosticText(String(error));
@@ -258,7 +261,7 @@ export function EditorToolbar({
         >
           <Typography sx={{ fontWeight: 'bold' }}>{diagnosticLabel} 送信診断</Typography>
           <Typography sx={{ whiteSpace: 'pre-line' }}>{diagnosticText}</Typography>
-          <Typography variant="caption">文章の入力と送信は行いません。</Typography>
+          <Typography variant="caption">文章の入力と送信は行いません。ログはアプリデータの diagnostics/send-diagnostics.jsonl に保存されます。</Typography>
           <Box sx={{ textAlign: 'right' }}>
             <Button size="small" onClick={() => setDiagnosticOpen(false)}>閉じる</Button>
           </Box>

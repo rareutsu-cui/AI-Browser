@@ -416,17 +416,42 @@ pub async fn diagnose_service<R: Runtime>(app: &AppHandle<R>, service_id: &str) 
     if url.scheme() != "https" || !url.host_str().is_some_and(|host| hosts.contains(&host)) {
         return Err("対象サービスのページを開いてください".into());
     }
-    let (tx, rx) = tokio::sync::oneshot::channel();
-    let tx = std::sync::Mutex::new(Some(tx));
-    webview.eval_with_callback(script, move |result| {
-        if let Some(tx) = tx.lock().unwrap().take() {
-            let _ = tx.send(result);
+    let result: Result<serde_json::Value, String> = async {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let tx = std::sync::Mutex::new(Some(tx));
+        webview.eval_with_callback(script, move |result| {
+            if let Some(tx) = tx.lock().unwrap().take() {
+                let _ = tx.send(result);
+            }
+        }).map_err(|e| e.to_string())?;
+        let result = tokio::time::timeout(std::time::Duration::from_secs(5), rx)
+            .await.map_err(|_| "診断がタイムアウトしました".to_string())?
+            .map_err(|_| "診断結果を取得できませんでした".to_string())?;
+        serde_json::from_str(&result).map_err(|_| "診断結果を読み取れませんでした".to_string())
+    }.await;
+
+    let status = match &result {
+        Ok(value) if value.get("editorFound").and_then(|v| v.as_bool()) != Some(true)
+            || value.get("sendButtonFound").and_then(|v| v.as_bool()) != Some(true) => Some("missing_control"),
+        Err(_) => Some("diagnostic_error"),
+        _ => None,
+    };
+    if result.is_err() {
+        if let Err(error) = crate::diagnostics::record(&shared.data_dir, service_id, "diagnostic_error", None) {
+            log::warn!("送信診断ログを保存できませんでした: {error}");
         }
-    }).map_err(|e| e.to_string())?;
-    let result = tokio::time::timeout(std::time::Duration::from_secs(5), rx)
-        .await.map_err(|_| "診断がタイムアウトしました".to_string())?
-        .map_err(|_| "診断結果を取得できませんでした".to_string())?;
-    serde_json::from_str(&result).map_err(|_| "診断結果を読み取れませんでした".into())
+    }
+    let mut value = result?;
+    if let Some(status) = status {
+        let saved = crate::diagnostics::record(&shared.data_dir, service_id, status, Some(&value));
+        if let Err(error) = &saved {
+            log::warn!("送信診断ログを保存できませんでした: {error}");
+        }
+        if let Some(object) = value.as_object_mut() {
+            object.insert("debugLogSaved".into(), json!(saved.is_ok()));
+        }
+    }
+    Ok(value)
 }
 
 /// 表示中のタブを再読み込みする。サービス外の URL にいる場合は何もしない（Electron 版と同じ）。
