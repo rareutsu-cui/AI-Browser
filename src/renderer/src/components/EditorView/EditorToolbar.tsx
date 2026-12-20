@@ -142,11 +142,15 @@ export function EditorToolbar({
   const theme = useTheme();
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [diagnosticText, setDiagnosticText] = useState('');
+  const diagnosticIds = new Set(['CHATGPT', 'CLAUDE', 'MUSE']);
+  const [diagnosticLabel, setDiagnosticLabel] = useState('');
   const diagnose = async () => {
+    if (!activeTab || !diagnosticIds.has(activeTab.id)) return;
+    setDiagnosticLabel(activeTab.label);
     setDiagnosticOpen(true);
     setDiagnosticText('確認中…');
     try {
-      const result = await appBridge.diagnoseChatgpt();
+      const result = await appBridge.diagnoseService(activeTab.id);
       setDiagnosticText([
         `入力欄 ${result.editorFound ? '検出' : '未検出'}`,
         `送信ボタン ${result.sendButtonFound ? '検出' : '未検出'}`,
@@ -355,15 +359,15 @@ export function EditorToolbar({
             <ContentPaste />
           </IconButton>
         </Tooltip>
-        {isInitialized && activeTab?.id === 'CHATGPT' && !isTerminalActive && (
+        {isInitialized && activeTab?.type === 'browser' && diagnosticIds.has(activeTab.id) && !isTerminalActive && (
           <>
-            <Tooltip title="ChatGPT 送信診断" arrow>
+            <Tooltip title={`${activeTab.label} 送信診断`} arrow>
               <IconButton color="primary" size="small" onClick={() => void diagnose()}>
                 <FactCheck />
               </IconButton>
             </Tooltip>
             <Dialog open={diagnosticOpen} onClose={() => setDiagnosticOpen(false)}>
-              <DialogTitle>ChatGPT 送信診断</DialogTitle>
+              <DialogTitle>{diagnosticLabel} 送信診断</DialogTitle>
               <DialogContent>
                 <Typography sx={{ whiteSpace: 'pre-line' }}>{diagnosticText}</Typography>
                 <Typography variant="caption">文章の入力と送信は行いません。</Typography>

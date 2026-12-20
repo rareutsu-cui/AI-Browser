@@ -211,8 +211,8 @@ async fn send_text(
 }
 
 #[tauri::command]
-async fn diagnose_chatgpt(app: AppHandle) -> Result<Value, String> {
-    views::diagnose_chatgpt(&app).await
+async fn diagnose_service(app: AppHandle, service_id: String) -> Result<Value, String> {
+    views::diagnose_service(&app, &service_id).await
 }
 
 #[tauri::command]
@@ -450,7 +450,7 @@ pub fn run() {
             set_browser_size,
             select_browser_tab,
             send_text,
-            diagnose_chatgpt,
+            diagnose_service,
             reload_current_view,
             reload_all_views,
             send_key_to_view,

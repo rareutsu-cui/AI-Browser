@@ -380,27 +380,33 @@ pub fn send_text<R: Runtime>(
     Ok(())
 }
 
-/// 表示中の ChatGPT ページを読み取り専用で診断する。
-pub async fn diagnose_chatgpt<R: Runtime>(app: &AppHandle<R>) -> Result<serde_json::Value, String> {
+/// 表示中の対応サービスを読み取り専用で診断する。
+pub async fn diagnose_service<R: Runtime>(app: &AppHandle<R>, service_id: &str) -> Result<serde_json::Value, String> {
+    let (host, script) = match service_id {
+        "CHATGPT" => ("chatgpt.com", include_str!("../scripts/diagnose-chatgpt.js")),
+        "CLAUDE" => ("claude.ai", include_str!("../scripts/diagnose-claude.js")),
+        "MUSE" => ("muse.ai", include_str!("../scripts/diagnose-muse.js")),
+        _ => return Err("このサービスは診断対象外です".into()),
+    };
     let shared = app.state::<Shared>();
     let id = {
         let views = shared.views.lock().unwrap();
         if views.is_terminal_active {
-            return Err("ChatGPT タブを選択してください".into());
+            return Err("診断するサービスのタブを選択してください".into());
         }
         views.defs.get(views.current_index).map(|d| d.id.clone())
     };
-    if id.as_deref() != Some("CHATGPT") {
-        return Err("ChatGPT タブを選択してください".into());
+    if id.as_deref() != Some(service_id) {
+        return Err("診断するサービスのタブを選択してください".into());
     }
-    let webview = service_webview(app, "CHATGPT").ok_or("ChatGPT WebView がありません")?;
+    let webview = service_webview(app, service_id).ok_or("サービスの WebView がありません")?;
     let url = webview.url().map_err(|e| e.to_string())?;
-    if url.scheme() != "https" || url.host_str() != Some("chatgpt.com") {
-        return Err("ChatGPT のページを開いてください".into());
+    if url.scheme() != "https" || url.host_str() != Some(host) {
+        return Err("対象サービスのページを開いてください".into());
     }
     let (tx, rx) = tokio::sync::oneshot::channel();
     let tx = std::sync::Mutex::new(Some(tx));
-    webview.eval_with_callback(include_str!("../scripts/diagnose-chatgpt.js"), move |result| {
+    webview.eval_with_callback(script, move |result| {
         if let Some(tx) = tx.lock().unwrap().take() {
             let _ = tx.send(result);
         }
