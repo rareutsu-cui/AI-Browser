@@ -380,12 +380,24 @@ pub fn send_text<R: Runtime>(
     Ok(())
 }
 
+fn other_diagnostic(service_id: &str) -> String {
+    format!("({})({})", include_str!("../scripts/diagnose-other-services.js"),
+        serde_json::to_string(service_id).unwrap())
+}
+
 /// 表示中の対応サービスを読み取り専用で診断する。
 pub async fn diagnose_service<R: Runtime>(app: &AppHandle<R>, service_id: &str) -> Result<serde_json::Value, String> {
-    let (host, script) = match service_id {
-        "CHATGPT" => ("chatgpt.com", include_str!("../scripts/diagnose-chatgpt.js")),
-        "CLAUDE" => ("claude.ai", include_str!("../scripts/diagnose-claude.js")),
-        "MUSE" => ("muse.ai", include_str!("../scripts/diagnose-muse.js")),
+    let (hosts, script): (&[&str], String) = match service_id {
+        "CHATGPT" => (&["chatgpt.com"], include_str!("../scripts/diagnose-chatgpt.js").into()),
+        "CLAUDE" => (&["claude.ai"], include_str!("../scripts/diagnose-claude.js").into()),
+        "MUSE" => (&["muse.ai", "www.muse.ai"], include_str!("../scripts/diagnose-muse.js").into()),
+        "GEMINI" => (&["gemini.google.com"], other_diagnostic(service_id)),
+        "GROK" => (&["grok.com", "www.grok.com", "x.com", "www.x.com"], other_diagnostic(service_id)),
+        "KIMI" => (&["kimi.ai", "www.kimi.ai", "kimi.com", "www.kimi.com"], other_diagnostic(service_id)),
+        "DEEPSEEK" => (&["chat.deepseek.com"], other_diagnostic(service_id)),
+        "PERPLEXITY" => (&["perplexity.ai", "www.perplexity.ai"], other_diagnostic(service_id)),
+        "GENSPARK" => (&["genspark.ai", "www.genspark.ai"], other_diagnostic(service_id)),
+        "NANI" => (&["nani.now"], other_diagnostic(service_id)),
         _ => return Err("このサービスは診断対象外です".into()),
     };
     let shared = app.state::<Shared>();
@@ -401,7 +413,7 @@ pub async fn diagnose_service<R: Runtime>(app: &AppHandle<R>, service_id: &str) 
     }
     let webview = service_webview(app, service_id).ok_or("サービスの WebView がありません")?;
     let url = webview.url().map_err(|e| e.to_string())?;
-    if url.scheme() != "https" || url.host_str() != Some(host) {
+    if url.scheme() != "https" || !url.host_str().is_some_and(|host| hosts.contains(&host)) {
         return Err("対象サービスのページを開いてください".into());
     }
     let (tx, rx) = tokio::sync::oneshot::channel();

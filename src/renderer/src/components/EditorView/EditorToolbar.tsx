@@ -138,7 +138,7 @@ export function EditorToolbar({
   const theme = useTheme();
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [diagnosticText, setDiagnosticText] = useState('');
-  const diagnosticIds = new Set(['CHATGPT', 'CLAUDE', 'MUSE']);
+  const diagnosticIds = new Set(BROWSERS.map((browser) => browser.id));
   const [diagnosticLabel, setDiagnosticLabel] = useState('');
   const diagnose = async () => {
     if (!activeTab || !diagnosticIds.has(activeTab.id)) return;
@@ -294,7 +294,7 @@ export function EditorToolbar({
           </Select>
         </FormControl>
         <MaterialUISwitch checked={darkMode} onChange={onDarkModeToggle} />
-        <Tooltip title="ChatGPT・Claude・Museのタブを選択して診断します" arrow>
+        <Tooltip title="対応するAIタブを選択して診断します" arrow>
           <span>
             <Button
               variant="outlined"
