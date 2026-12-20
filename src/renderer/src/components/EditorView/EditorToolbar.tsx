@@ -273,6 +273,30 @@ export function EditorToolbar({
           </Select>
         </FormControl>
         <MaterialUISwitch checked={darkMode} onChange={onDarkModeToggle} />
+        <Tooltip title="ChatGPT・Claude・Museのタブを選択して診断します" arrow>
+          <span>
+            <Button
+              variant="outlined"
+              size="small"
+              sx={{ ml: 1, whiteSpace: 'nowrap' }}
+              startIcon={<FactCheck />}
+              disabled={!isInitialized || activeTab?.type !== 'browser' || !diagnosticIds.has(activeTab.id) || isTerminalActive}
+              onClick={() => void diagnose()}
+            >
+              送信診断
+            </Button>
+          </span>
+        </Tooltip>
+        <Dialog open={diagnosticOpen} onClose={() => setDiagnosticOpen(false)}>
+          <DialogTitle>{diagnosticLabel} 送信診断</DialogTitle>
+          <DialogContent>
+            <Typography sx={{ whiteSpace: 'pre-line' }}>{diagnosticText}</Typography>
+            <Typography variant="caption">文章の入力と送信は行いません。</Typography>
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={() => setDiagnosticOpen(false)}>閉じる</Button>
+          </DialogActions>
+        </Dialog>
         <Tooltip title={`Clear (${commandKey} + Backspace)`} arrow>
           <Button
             ref={clearButtonRef}
@@ -359,25 +383,6 @@ export function EditorToolbar({
             <ContentPaste />
           </IconButton>
         </Tooltip>
-        {isInitialized && activeTab?.type === 'browser' && diagnosticIds.has(activeTab.id) && !isTerminalActive && (
-          <>
-            <Tooltip title={`${activeTab.label} 送信診断`} arrow>
-              <IconButton color="primary" size="small" onClick={() => void diagnose()}>
-                <FactCheck />
-              </IconButton>
-            </Tooltip>
-            <Dialog open={diagnosticOpen} onClose={() => setDiagnosticOpen(false)}>
-              <DialogTitle>{diagnosticLabel} 送信診断</DialogTitle>
-              <DialogContent>
-                <Typography sx={{ whiteSpace: 'pre-line' }}>{diagnosticText}</Typography>
-                <Typography variant="caption">文章の入力と送信は行いません。</Typography>
-              </DialogContent>
-              <DialogActions>
-                <Button onClick={() => setDiagnosticOpen(false)}>閉じる</Button>
-              </DialogActions>
-            </Dialog>
-          </>
-        )}
         {isInitialized && activeTab ? (
           <>
             <Tooltip
