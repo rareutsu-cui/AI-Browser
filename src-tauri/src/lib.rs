@@ -211,6 +211,11 @@ async fn send_text(
 }
 
 #[tauri::command]
+async fn diagnose_chatgpt(app: AppHandle) -> Result<Value, String> {
+    views::diagnose_chatgpt(&app).await
+}
+
+#[tauri::command]
 async fn reload_current_view(app: AppHandle) -> Result<(), String> {
     views::reload_current(&app)
 }
@@ -445,6 +450,7 @@ pub fn run() {
             set_browser_size,
             select_browser_tab,
             send_text,
+            diagnose_chatgpt,
             reload_current_view,
             reload_all_views,
             send_key_to_view,

@@ -380,6 +380,37 @@ pub fn send_text<R: Runtime>(
     Ok(())
 }
 
+/// 表示中の ChatGPT ページを読み取り専用で診断する。
+pub async fn diagnose_chatgpt<R: Runtime>(app: &AppHandle<R>) -> Result<serde_json::Value, String> {
+    let shared = app.state::<Shared>();
+    let id = {
+        let views = shared.views.lock().unwrap();
+        if views.is_terminal_active {
+            return Err("ChatGPT タブを選択してください".into());
+        }
+        views.defs.get(views.current_index).map(|d| d.id.clone())
+    };
+    if id.as_deref() != Some("CHATGPT") {
+        return Err("ChatGPT タブを選択してください".into());
+    }
+    let webview = service_webview(app, "CHATGPT").ok_or("ChatGPT WebView がありません")?;
+    let url = webview.url().map_err(|e| e.to_string())?;
+    if url.scheme() != "https" || url.host_str() != Some("chatgpt.com") {
+        return Err("ChatGPT のページを開いてください".into());
+    }
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let tx = std::sync::Mutex::new(Some(tx));
+    webview.eval_with_callback(include_str!("../scripts/diagnose-chatgpt.js"), move |result| {
+        if let Some(tx) = tx.lock().unwrap().take() {
+            let _ = tx.send(result);
+        }
+    }).map_err(|e| e.to_string())?;
+    let result = tokio::time::timeout(std::time::Duration::from_secs(5), rx)
+        .await.map_err(|_| "診断がタイムアウトしました".to_string())?
+        .map_err(|_| "診断結果を取得できませんでした".to_string())?;
+    serde_json::from_str(&result).map_err(|_| "診断結果を読み取れませんでした".into())
+}
+
 /// 表示中のタブを再読み込みする。サービス外の URL にいる場合は何もしない（Electron 版と同じ）。
 pub fn reload_current<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let shared = app.state::<Shared>();

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ContentPaste, MenuOpen, Save, Send } from '@mui/icons-material';
+import { ContentPaste, FactCheck, MenuOpen, Save, Send } from '@mui/icons-material';
 import {
   Box,
   Button,
   Checkbox,
   CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControl,
   FormControlLabel,
   IconButton,
@@ -20,6 +24,7 @@ import {
 import { useTheme } from '@mui/system';
 
 import { BROWSERS } from '../../constants/browsers';
+import { appBridge } from '../../services/bridge';
 import { useBrowserLoadingStore } from '../../stores/useBrowserLoadingStore';
 import { EraseIcon } from '../Icons';
 import { BoilerplatePanel } from './BoilerplatePanel';
@@ -135,6 +140,22 @@ export function EditorToolbar({
 }: EditorToolbarProps) {
   const browserLoadings = useBrowserLoadingStore((s) => s.browserLoadings);
   const theme = useTheme();
+  const [diagnosticOpen, setDiagnosticOpen] = useState(false);
+  const [diagnosticText, setDiagnosticText] = useState('');
+  const diagnose = async () => {
+    setDiagnosticOpen(true);
+    setDiagnosticText('確認中…');
+    try {
+      const result = await appBridge.diagnoseChatgpt();
+      setDiagnosticText([
+        `入力欄 ${result.editorFound ? '検出' : '未検出'}`,
+        `送信ボタン ${result.sendButtonFound ? '検出' : '未検出'}`,
+        `送信ボタンの有効状態 ${result.sendButtonEnabled ? '有効' : '無効または未検出'}`,
+      ].join('\n'));
+    } catch (error) {
+      setDiagnosticText(String(error));
+    }
+  };
   const [popperOpen, setPopperOpen] = useState(false);
   const [boilerplateClickOpen, setBoilerplateClickOpen] = useState(false);
   const sendAllButtonRef = useRef<HTMLButtonElement>(null);
@@ -334,6 +355,25 @@ export function EditorToolbar({
             <ContentPaste />
           </IconButton>
         </Tooltip>
+        {isInitialized && activeTab?.id === 'CHATGPT' && !isTerminalActive && (
+          <>
+            <Tooltip title="ChatGPT 送信診断" arrow>
+              <IconButton color="primary" size="small" onClick={() => void diagnose()}>
+                <FactCheck />
+              </IconButton>
+            </Tooltip>
+            <Dialog open={diagnosticOpen} onClose={() => setDiagnosticOpen(false)}>
+              <DialogTitle>ChatGPT 送信診断</DialogTitle>
+              <DialogContent>
+                <Typography sx={{ whiteSpace: 'pre-line' }}>{diagnosticText}</Typography>
+                <Typography variant="caption">文章の入力と送信は行いません。</Typography>
+              </DialogContent>
+              <DialogActions>
+                <Button onClick={() => setDiagnosticOpen(false)}>閉じる</Button>
+              </DialogActions>
+            </Dialog>
+          </>
+        )}
         {isInitialized && activeTab ? (
           <>
             <Tooltip

@@ -197,6 +197,11 @@ export const appBridge = {
   sendBrowserTabIndexToMain: (index: number): void =>
     send('select_browser_tab', { index }),
   sendTextToMain: sendText,
+  diagnoseChatgpt: (): Promise<{
+    editorFound: boolean;
+    sendButtonFound: boolean;
+    sendButtonEnabled: boolean;
+  }> => invoke('diagnose_chatgpt'),
   /** 表示中のタブにキーを送る。テキスト送信と同じキューなので、送信スクリプトの後に届く */
   sendKeyToView: (keyCode: string, modifiers: string[] = []): void =>
     send('send_key_to_view', { keyCode, modifiers }),
