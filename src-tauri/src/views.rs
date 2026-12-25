@@ -184,12 +184,17 @@ pub fn create_all<R: Runtime>(app: &AppHandle<R>, defs: Vec<BrowserDef>) -> Resu
         let builder = builder.initialization_script_for_all_frames(include_str!(
             "../scripts/hide-chat-scrollbars.js"
         ));
+        #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
+        let builder =
+            builder.initialization_script_for_all_frames(crate::clipboard_diag::SCRIPT);
         window
             .add_child(with_browser_args(builder), rect.position, rect.size)
             .map_err(|e| format!("{}: {e}", def.id))?;
         #[cfg(target_os = "linux")]
         if let Some(webview) = service_webview(app, &def.id) {
             set_service_bounds(&webview, rect)?;
+            #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
+            crate::clipboard_diag::attach(&webview, &def.id).map_err(|e| e.to_string())?;
         }
     }
 
@@ -217,6 +222,8 @@ fn on_service_page_load<R: Runtime>(
 
     if !is_loading {
         // Linux のサービス画面だけに適用。UI、Monaco、ターミナルは変更しない。
+        #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
+        crate::clipboard_diag::note_eval("pageLoad");
         #[cfg(target_os = "linux")]
         if let Err(error) = webview.eval(include_str!("../scripts/hide-chat-scrollbars.js")) {
             log::warn!("スクロールバー表示の変更に失敗: {}: {error}", webview.label());
@@ -360,6 +367,8 @@ pub fn send_text<R: Runtime>(
 
         let app_for_error = app.clone();
         let label = def.label.clone();
+        #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
+        crate::clipboard_diag::note_eval("sendText");
         let result = webview.eval_with_callback(wrap_script(script), move |result: String| {
             if let Ok(Some(error)) = serde_json::from_str::<Option<String>>(&result) {
                 let _ = app_for_error.emit_to(
@@ -419,6 +428,8 @@ pub async fn diagnose_service<R: Runtime>(app: &AppHandle<R>, service_id: &str) 
     let result: Result<serde_json::Value, String> = async {
         let (tx, rx) = tokio::sync::oneshot::channel();
         let tx = std::sync::Mutex::new(Some(tx));
+        #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
+        crate::clipboard_diag::note_eval("sendDiagnostic");
         webview.eval_with_callback(script, move |result| {
             if let Some(tx) = tx.lock().unwrap().take() {
                 let _ = tx.send(result);

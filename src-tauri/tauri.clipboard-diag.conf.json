@@ -1,0 +1,6 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AI-Browser-Copy-Diag",
+  "mainBinaryName": "ai-browser-copy-diag",
+  "identifier": "com.aibrowser.copydiag"
+}

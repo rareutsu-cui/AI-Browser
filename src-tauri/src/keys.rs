@@ -167,6 +167,8 @@ pub fn dispatch<R: Runtime>(
          t.dispatchEvent(new KeyboardEvent('keydown',o));\
          t.dispatchEvent(new KeyboardEvent('keyup',o));}})()"
     );
+    #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
+    crate::clipboard_diag::note_eval("sendKey");
     webview.eval(script).map_err(|e| e.to_string())
 }
 

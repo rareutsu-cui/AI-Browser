@@ -23,6 +23,7 @@ version = "2.0.4"
 dependencies = [
  "arboard",
  "gtk",
+ "javascriptcore-rs",
  "log",
  "png",
  "portable-pty",
@@ -38,6 +39,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tokio",
  "url",
+ "webkit2gtk",
  "webview2-com",
  "windows-core",
 ]

@@ -7,6 +7,8 @@
 #[cfg(target_os = "linux")]
 mod linux_layout;
 mod diagnostics;
+#[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
+mod clipboard_diag;
 mod keys;
 mod migrate;
 mod state;
@@ -324,6 +326,13 @@ pub(crate) fn save_now(app: &AppHandle) {
     }
 }
 
+/// 診断版は、通常版と取り違えないようウィンドウ名を変える。
+const WINDOW_TITLE: &str = if cfg!(feature = "clipboard-diagnostics") {
+    "AI-Browser コピー診断版"
+} else {
+    "AI-Browser"
+};
+
 fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     let snapshot = app.state::<Shared>().state.lock().unwrap().clone();
     // ここで使う位置と大きさは、window-state プラグインに保存が無いとき（初回起動）の既定値。
@@ -331,7 +340,7 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     let bounds = snapshot.bounds;
 
     let builder = WindowBuilder::new(app, MAIN_WINDOW)
-        .title("AI-Browser")
+        .title(WINDOW_TITLE)
         .inner_size(bounds.width, bounds.height)
         .min_inner_size(1000.0, 700.0)
         .position(bounds.x, bounds.y)
@@ -389,6 +398,8 @@ fn create_main_window(app: &AppHandle) -> tauri::Result<()> {
     if let Some(ui) = app.get_webview(UI_WEBVIEW) {
         linux_layout::install(&ui)?;
     }
+    #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
+    clipboard_diag::watch_clipboard_owner();
 
     let event_app = app.clone();
     window.on_window_event(move |event| {

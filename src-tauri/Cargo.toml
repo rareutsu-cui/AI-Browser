@@ -11,6 +11,10 @@ rust-version = "1.85"
 name = "ai_browser_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# コピー失敗の種類と時間を手元に記録する診断版（Linux のみ）。既定では無効
+clipboard-diagnostics = ["dep:webkit2gtk", "dep:javascriptcore-rs"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
@@ -52,3 +56,5 @@ strip = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
+webkit2gtk = { version = "2.0", optional = true }
+javascriptcore-rs = { version = "1.1", optional = true }
