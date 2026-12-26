@@ -1,0 +1,63 @@
+# 確認済みの deb を、作り直さずにリリースへ載せる。すでにリリースがあれば何もせず失敗する。
+name: Publish verified 2.0.4-linux.3
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-2.0.4-linux.3.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-2.0.4-linux.3
+  cancel-in-progress: false
+env:
+  COMMIT: 5948a699d2a01d3559ac83a15f057a726adc2469
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      max-parallel: 1
+      matrix:
+        include:
+          - tag: v2.0.4-linux.3
+            title: 'AI-Browser 2.0.4 Linux独自ビルド 第3版'
+            run_id: '51896281725'
+            artifact: ai-browser-linux-amd64-7
+            deb: AI-Browser_2.0.4_amd64.deb
+            package: ai-browser
+            flags: '--latest'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run_id }}
+          github-token: ${{ github.token }}
+          path: package
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ matrix.tag }}
+          TITLE: ${{ matrix.title }}
+          DEB: ${{ matrix.deb }}
+          PACKAGE: ${{ matrix.package }}
+          FLAGS: ${{ matrix.flags }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = 'rareutsu-cui/AI-Browser'
+          cd package
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+          grep -Fx "Source commit: $COMMIT" BUILD-INFO.txt
+          test "$(dpkg-deb -f "$DEB" Package)" = "$PACKAGE"
+          test "$(dpkg-deb -f "$DEB" Version)" = '2.0.4'
+          gh release create "$TAG" "$DEB" SHA256SUMS BUILD-INFO.txt LICENSE.txt \
+            --target "$COMMIT" --title "$TITLE" --draft \
+            --notes-file "../.github/release-notes/$TAG.md"
+          gh release edit "$TAG" --draft=false $FLAGS
