@@ -8,7 +8,7 @@ thread_local! {
         std::collections::HashMap<String, (i32, i32, i32, i32)>
     > = std::cell::RefCell::new(std::collections::HashMap::new());
 
-    static CONTAINER: RefCell<Option<gtk::Fixed>> =
+    static CONTAINER: RefCell<Option<gtk::Layout>> =
         const { RefCell::new(None) };
 }
 
@@ -21,7 +21,9 @@ pub fn install<R: Runtime>(ui: &Webview<R>) -> tauri::Result<()> {
             return;
         };
 
-        let fixed = gtk::Fixed::new();
+        // GtkFixed は子の大きさを自分の最小の大きさとして親へ伝えるため、AI 画面を広げると
+        // ウィンドウを小さく戻せなくなる。GtkLayout は子の大きさを伝えない。
+        let fixed = gtk::Layout::new(None::<&gtk::Adjustment>, None::<&gtk::Adjustment>);
         fixed.set_hexpand(true);
         fixed.set_vexpand(true);
 

@@ -11,7 +11,7 @@ for (const service of ['GEMINI', 'GROK', 'KIMI', 'DEEPSEEK', 'PERPLEXITY', 'GENS
   test(`${service}: missing controls are reported without throwing`, () => {
     const document = { querySelector: () => null, querySelectorAll: () => [] };
     assert.deepEqual(diagnose(service, document), {
-      editorFound: false, sendButtonFound: false, sendButtonEnabled: false,
+      editorFound: false, editorEmpty: false, sendButtonFound: false, sendButtonEnabled: false,
     });
   });
 }
@@ -22,11 +22,26 @@ test('Gemini detects a disabled send button', () => {
       selector.includes('send-button') ? button : null,
   };
   assert.deepEqual(diagnose('GEMINI', document), {
-    editorFound: true, sendButtonFound: true, sendButtonEnabled: false,
+    editorFound: true, editorEmpty: true, sendButtonFound: true, sendButtonEnabled: false,
   });
 });
 test('Kimi respects its disabled class', () => {
   const button = { getAttribute: () => null, classList: { contains: () => true } };
   const document = { querySelector: (s) => s.includes('chat-input-editor') ? {} : button };
   assert.equal(diagnose('KIMI', document).sendButtonEnabled, false);
+});
+
+function grokDocument({ text, buttons, inForm = null }) {
+  const form = { querySelector: () => inForm };
+  const box = { textContent: text };
+  const editor = { closest: (s) => (s === 'form' ? form : box) };
+  return {
+    querySelector: () => null,
+    querySelectorAll: (s) => (s.includes('contenteditable') ? [editor] : (buttons[s.split(',')[0]] ?? [])),
+  };
+}
+test('Grok reports an empty editor instead of inventing a send button', () => {
+  assert.deepEqual(diagnose('GROK', grokDocument({ text: '\u200B\n', buttons: {} })), {
+    editorFound: true, editorEmpty: true, sendButtonFound: false, sendButtonEnabled: false,
+  });
 });

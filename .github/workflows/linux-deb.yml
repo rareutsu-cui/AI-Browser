@@ -63,7 +63,7 @@ jobs:
         run: npm run typecheck
 
       - name: Composer diagnostic tests
-        run: node --test tests/diagnose-*.test.mjs
+        run: node --test tests/*.test.mjs
 
       - name: Rust tests
         working-directory: src-tauri

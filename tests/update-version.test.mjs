@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { stripTypeScriptTypes } from 'node:module';
+import test from 'node:test';
+
+const source = readFileSync(new URL('../src/renderer/src/hooks/useCheckForUpdates.ts', import.meta.url), 'utf8');
+const code = stripTypeScriptTypes(source).replace(/import .*from 'react';/, 'const useCallback = (f) => f;');
+const mod = await import(`data:text/javascript,${encodeURIComponent(code)}`);
+const check = async (tag_name, ok = true) => {
+  let requested;
+  globalThis.fetch = async (url) => {
+    requested = url;
+    return { ok, json: async () => ({ tag_name, html_url: 'x', body: '', assets: [] }) };
+  };
+  const result = await mod.useCheckForUpdates()('2.0.4');
+  assert.match(requested, /repos\/rareutsu-cui\/AI-Browser\/releases\/latest$/);
+  return result?.latestVersion ?? null;
+};
+const r = mod.LINUX_REVISION;
+
+test('ignores the same or older revision', async () => {
+  assert.equal(await check(`v2.0.4-linux.${r}`), null);
+  assert.equal(await check(`v2.0.4-linux.${r - 1}`), null);
+  assert.equal(await check('v2.0.4'), null);
+});
+test('reports a newer revision or version', async () => {
+  assert.equal(await check(`v2.0.4-linux.${r + 1}`), `2.0.4-linux.${r + 1}`);
+  assert.equal(await check('v2.0.10-linux.1'), '2.0.10-linux.1');
+});
+test('ignores unreadable tags and failed requests', async () => {
+  assert.equal(await check('nightly-copy-diag'), null);
+  assert.equal(await check('v9.9.9', false), null);
+});

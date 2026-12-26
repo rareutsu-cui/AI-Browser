@@ -15,12 +15,12 @@ test('detects an enabled send button without interacting with the page', () => {
   const editor = { closest: () => null };
   const button = { disabled: false, getAttribute: () => null };
   assert.deepEqual(diagnose(editor, button), {
-    editorFound: true, sendButtonFound: true, sendButtonEnabled: true,
+    editorFound: true, editorEmpty: true, sendButtonFound: true, sendButtonEnabled: true,
   });
 });
 test('reports missing and disabled controls', () => {
   assert.deepEqual(diagnose(null, null), {
-    editorFound: false, sendButtonFound: false, sendButtonEnabled: false,
+    editorFound: false, editorEmpty: false, sendButtonFound: false, sendButtonEnabled: false,
   });
   assert.equal(diagnose({ closest: () => null }, { disabled: false, getAttribute: () => 'true' }).sendButtonEnabled, false);
 });

@@ -150,6 +150,9 @@ export function EditorToolbar({
       setDiagnosticText([
         `入力欄 ${result.editorFound ? '検出' : '未検出'}`,
         `送信ボタン ${result.sendButtonFound ? '検出' : '未検出'}`,
+        ...(result.editorEmpty && !result.sendButtonEnabled
+          ? ['入力欄が空です。AI の画面に文字を入れ、送信せずにもう一度診断してください。']
+          : []),
         `送信ボタンの有効状態 ${result.sendButtonEnabled ? '有効' : '無効または未検出'}`,
         ...(result.debugLogSaved === undefined ? [] : [
           result.debugLogSaved ? '診断ログを保存しました。' : '診断ログを保存できませんでした。',

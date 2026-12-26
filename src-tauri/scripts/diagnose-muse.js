@@ -8,6 +8,7 @@
     scope.querySelector('button[aria-label="送信"], button[aria-label="Send"]');
   return {
     editorFound: !!editor,
+    editorEmpty: !!editor && !String(editor.value || '').replace(/[\s\u200B\uFEFF]/g, ''),
     sendButtonFound: !!button,
     sendButtonEnabled: !!button && !button.disabled && button.getAttribute('aria-disabled') !== 'true',
   };

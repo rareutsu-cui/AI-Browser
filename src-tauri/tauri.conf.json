@@ -19,7 +19,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM5ODY1ODg1MEZGNDlDNEQKUldSTm5QUVBoVmlHeWQvOXczL1RoMmd2YTlCNnpscFBhMWpvTFBrS0VHamxOaVhrTXVYelBnbnYK",
       "endpoints": [
-        "https://github.com/Jun-Murakami/AI-Browser/releases/latest/download/latest.json"
+        "https://github.com/rareutsu-cui/AI-Browser/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

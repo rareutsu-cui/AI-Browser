@@ -11,6 +11,7 @@
     scope.querySelector('button[type="submit"]');
   return {
     editorFound: !!editor,
+    editorEmpty: !!editor && !String(editor.value || editor.textContent || '').replace(/[\s\u200B\uFEFF]/g, ''),
     sendButtonFound: !!button,
     sendButtonEnabled: !!button && !button.disabled && button.getAttribute('aria-disabled') !== 'true',
   };

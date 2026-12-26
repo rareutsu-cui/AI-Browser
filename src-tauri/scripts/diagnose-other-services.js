@@ -50,6 +50,7 @@ function (service) {
     button.classList.contains('disabled'));
   return {
     editorFound: !!editor,
+    editorEmpty: !!editor && !String(editor.value || ((editor.closest && editor.closest('[contenteditable="true"]')) || editor).textContent || '').replace(/[\s\u200B\uFEFF]/g, ''),
     sendButtonFound: !!button,
     sendButtonEnabled: !!button && !disabled,
   };

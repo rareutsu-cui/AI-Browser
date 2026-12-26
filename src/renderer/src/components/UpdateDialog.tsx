@@ -32,7 +32,7 @@ interface UpdateDialogProps {
 
 // deb/rpm 等（AppImage 以外の Linux）はアプリ内更新に非対応のため、
 // ダウンロード処理を行わずこのページへ誘導する
-const LINUX_DOWNLOAD_PAGE_URL = 'https://jun-murakami.web.app/apps/ai-browser';
+const LINUX_DOWNLOAD_PAGE_URL = 'https://ai-browser-linux.pages.dev/';
 
 const formatBytes = (bytes: number): string => {
   if (bytes === 0) return '0 B';

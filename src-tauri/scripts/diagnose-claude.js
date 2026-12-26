@@ -16,6 +16,7 @@
   }
   return {
     editorFound: !!editor,
+    editorEmpty: !!editor && !String(((editor.closest && editor.closest('[contenteditable="true"]')) || editor).textContent || '').replace(/[\s\u200B\uFEFF]/g, ''),
     sendButtonFound: !!button,
     sendButtonEnabled: !!button && !button.disabled && button.getAttribute('aria-disabled') !== 'true',
   };

@@ -442,6 +442,9 @@ pub async fn diagnose_service<R: Runtime>(app: &AppHandle<R>, service_id: &str) 
     }.await;
 
     let status = match &result {
+        // 入力欄が空のあいだ送信ボタンを出さないサイトがあるので、故障とは分けて記録する
+        Ok(value) if value.get("editorEmpty").and_then(|v| v.as_bool()) == Some(true)
+            && value.get("sendButtonFound").and_then(|v| v.as_bool()) != Some(true) => Some("editor_empty"),
         Ok(value) if value.get("editorFound").and_then(|v| v.as_bool()) != Some(true)
             || value.get("sendButtonFound").and_then(|v| v.as_bool()) != Some(true) => Some("missing_control"),
         Err(_) => Some("diagnostic_error"),

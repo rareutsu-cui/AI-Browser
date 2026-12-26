@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 
+// 独自ビルドなので、本家ではなくこのリポジトリのリリースを見る
 const repoUrl =
-  'https://api.github.com/repos/Jun-Murakami/AI-Browser/releases/latest';
+  'https://api.github.com/repos/rareutsu-cui/AI-Browser/releases/latest';
 
 export interface ReleaseAsset {
   name: string;
@@ -16,8 +17,18 @@ export interface UpdateInfo {
   releaseAssets: ReleaseAsset[];
 }
 
+// 独自版の改訂番号（v2.0.4-linux.3 の 3）。リリースごとに 1 つ上げる。
+// アプリのバージョンは 2.0.4 のままなので、ここで区別する
+export const LINUX_REVISION = 3;
+
+// タグ v2.0.4-linux.3 を、比べやすい 2.0.4.3 にする。読めないタグは null
+export const versionFromTag = (tag: string): string | null => {
+  const match = /^v?(\d+\.\d+\.\d+)(?:-linux\.(\d+))?$/.exec(tag);
+  return match ? `${match[1]}.${match[2] ?? 0}` : null;
+};
+
 // バージョン番号を比較する関数
-const compareVersions = (version1: string, version2: string): number => {
+export const compareVersions = (version1: string, version2: string): number => {
   const v1Parts = version1.split('.').map(Number);
   const v2Parts = version2.split('.').map(Number);
 
@@ -41,14 +52,17 @@ export const useCheckForUpdates = () => {
           return null;
         }
         const response = await fetch(repoUrl);
-        const data = await response.json();
-        if (!data) {
-          console.error('データが見つかりません');
+        const data = response.ok ? await response.json() : null;
+        const latest = versionFromTag(data?.tag_name ?? '');
+        if (!latest) {
+          console.error('リリース情報を取得できませんでした');
           return null;
         }
-        const latestVersion = data.tag_name.replace('v', '');
 
-        if (compareVersions(latestVersion, currentVersion) > 0) {
+        if (
+          compareVersions(latest, `${currentVersion}.${LINUX_REVISION}`) > 0
+        ) {
+          const latestVersion = data.tag_name.replace(/^v/, '');
           const releasePageUrl = data.html_url;
           const releaseBody = data.body ?? '';
           const releaseAssets: ReleaseAsset[] = (data.assets ?? []).map(
