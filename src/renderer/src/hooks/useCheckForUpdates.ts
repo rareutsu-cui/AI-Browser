@@ -17,13 +17,13 @@ export interface UpdateInfo {
   releaseAssets: ReleaseAsset[];
 }
 
-// 独自版の改訂番号（v2.0.4-linux.3 の 3）。リリースごとに 1 つ上げる。
+// 独自版の改訂番号（v2.0.4-linux.3.1 の 3.1）。リリースごとに上げる。
 // アプリのバージョンは 2.0.4 のままなので、ここで区別する
-export const LINUX_REVISION = 4;
+export const LINUX_REVISION = '3.1';
 
-// タグ v2.0.4-linux.3 を、比べやすい 2.0.4.3 にする。読めないタグは null
+// タグ v2.0.4-linux.3.1 を、比べやすい 2.0.4.3.1 にする。読めないタグは null
 export const versionFromTag = (tag: string): string | null => {
-  const match = /^v?(\d+\.\d+\.\d+)(?:-linux\.(\d+))?$/.exec(tag);
+  const match = /^v?(\d+\.\d+\.\d+)(?:-linux\.(\d+(?:\.\d+)?))?$/.exec(tag);
   return match ? `${match[1]}.${match[2] ?? 0}` : null;
 };
 

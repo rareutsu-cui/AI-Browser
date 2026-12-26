@@ -20,11 +20,13 @@ const r = mod.LINUX_REVISION;
 
 test('ignores the same or older revision', async () => {
   assert.equal(await check(`v2.0.4-linux.${r}`), null);
-  assert.equal(await check(`v2.0.4-linux.${r - 1}`), null);
+  assert.equal(await check('v2.0.4-linux.3'), null);
+  assert.equal(await check('v2.0.4-linux.2'), null);
   assert.equal(await check('v2.0.4'), null);
 });
 test('reports a newer revision or version', async () => {
-  assert.equal(await check(`v2.0.4-linux.${r + 1}`), `2.0.4-linux.${r + 1}`);
+  assert.equal(await check('v2.0.4-linux.3.2'), '2.0.4-linux.3.2');
+  assert.equal(await check('v2.0.4-linux.4'), '2.0.4-linux.4');
   assert.equal(await check('v2.0.10-linux.1'), '2.0.10-linux.1');
 });
 test('ignores unreadable tags and failed requests', async () => {
