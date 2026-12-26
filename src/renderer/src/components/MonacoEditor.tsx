@@ -147,6 +147,9 @@ export const MonacoEditor = ({
       language,
       theme: darkMode ? 'vs-dark' : 'light',
       fontSize,
+      // 開いた瞬間の低い高さのまま固まると、文字も入力欄もつぶれて操作できなくなる。
+      // 枠の大きさが変わるたびに合わせる
+      automaticLayout: true,
       minimap: { enabled: false },
       renderWhitespace: 'all',
       fontFamily: '"Migu 1M", Consolas, "Courier New", monospace',
@@ -256,10 +259,23 @@ export const MonacoEditor = ({
       })();
     };
 
+    // xclip のように UTF8_STRING だけを出すアプリからの貼り付けは、WebKitGTK では
+    // 種類の一覧が空になり、Monaco に無視される。文章が読めるときは自分で渡す
+    const handlePaste = (e: ClipboardEvent) => {
+      if (!e.clipboardData || e.clipboardData.types.length > 0) return;
+      const text = e.clipboardData.getData('text/plain');
+      if (!text) return;
+      e.preventDefault();
+      e.stopPropagation();
+      editor.trigger('keyboard', 'paste', { text });
+    };
+
     container?.addEventListener('keydown', handleKeyDown, true);
+    container?.addEventListener('paste', handlePaste, true);
 
     return () => {
       container?.removeEventListener('keydown', handleKeyDown, true);
+      container?.removeEventListener('paste', handlePaste, true);
       for (const d of disposables) d.dispose();
       editor.dispose();
       editorRef.current = null;

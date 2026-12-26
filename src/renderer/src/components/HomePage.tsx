@@ -355,14 +355,18 @@ export const HomePage = ({ darkMode, setDarkMode }: HomePageProps) => {
   };
 
   // コピーボタンがクリックされたらエディターの内容をクリップボードにコピー
-  const handleCopyButtonClick = () => {
+  const handleCopyButtonClick = async () => {
     const combinedEditorValue = getCombinedValue(editorIndex);
     if (combinedEditorValue.trim() === '') {
       toast('Failed to copy. (Prompt is empty)');
       return;
     }
-    navigator.clipboard.writeText(combinedEditorValue);
-    toast('Copied to clipboard.');
+    try {
+      await navigator.clipboard.writeText(combinedEditorValue);
+      toast('Copied to clipboard.');
+    } catch {
+      toast.error('コピーできませんでした。もう一度お試しください。');
+    }
   };
 
   // AI の画面で選んだ文章を、エディタの末尾に加える（書きかけの文章は消さない）
