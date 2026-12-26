@@ -1,0 +1,65 @@
+# 確認済みの deb を、作り直さずにリリースへ載せる。すでにリリースがあれば何もせず失敗する。
+name: Publish verified v2.0.4-linux.3.1-003
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v2.0.4-linux.3.1-003.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-v2.0.4-linux.3.1-003
+  cancel-in-progress: false
+env:
+  COMMIT: aa111183f834d3cdb47c8ff0febf7c5fd9a65070
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      max-parallel: 1
+      matrix:
+        include:
+          - tag: v2.0.4-linux.3.1-003
+            title: 'AI-Browser 2.0.4-3.1-003 コピー診断版＆リソース軽減版'
+            run_id: '52018654012'
+            artifact: ai-browser-copy-diag-amd64-6
+            deb: AI-Browser-Copy-Diag_2.0.4_amd64.deb
+            package: ai-browser-copy-diag
+            flags: '--prerelease --latest=false'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ matrix.artifact }}
+          run-id: ${{ matrix.run_id }}
+          github-token: ${{ github.token }}
+          path: package
+      - name: Verify and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ matrix.tag }}
+          TITLE: ${{ matrix.title }}
+          DEB: ${{ matrix.deb }}
+          PACKAGE: ${{ matrix.package }}
+          FLAGS: ${{ matrix.flags }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GH_REPO" = 'rareutsu-cui/AI-Browser'
+          cd package
+          sha256sum -c SHA256SUMS
+          cat SHA256SUMS
+          grep -Fx "Source commit: $COMMIT" BUILD-INFO.txt
+          test "$(dpkg-deb -f "$DEB" Package)" = "$PACKAGE"
+          test "$(dpkg-deb -f "$DEB" Version)" = '2.0.4'
+          gh release create "$TAG" "$DEB" SHA256SUMS BUILD-INFO.txt LICENSE.txt \
+            --target "$COMMIT" --title "$TITLE" --draft \
+            --notes-file "../.github/release-notes/$TAG.md"
+          gh release edit "$TAG" --draft=false $FLAGS
+          # 前のナイトリーに、新しい版への案内を足す
+          gh release edit nightly-copy-diag-1 --notes-file ../.github/release-notes/nightly-copy-diag-1.md
