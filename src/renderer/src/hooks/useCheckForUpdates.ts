@@ -18,13 +18,17 @@ export interface UpdateInfo {
 }
 
 // 独自版の改訂番号（v2.0.4-linux.3.1 の 3.1）。リリースごとに上げる。
+// 細かい更新 v2.0.4-linux.3.1-001 は '3.1.1' と書く。
 // アプリのバージョンは 2.0.4 のままなので、ここで区別する
 export const LINUX_REVISION = '3.1';
 
-// タグ v2.0.4-linux.3.1 を、比べやすい 2.0.4.3.1 にする。読めないタグは null
+// タグ v2.0.4-linux.3.1 を 2.0.4.3.1 に、v2.0.4-linux.3.1-001 を 2.0.4.3.1.1 にして比べる。読めないタグは null
 export const versionFromTag = (tag: string): string | null => {
-  const match = /^v?(\d+\.\d+\.\d+)(?:-linux\.(\d+(?:\.\d+)?))?$/.exec(tag);
-  return match ? `${match[1]}.${match[2] ?? 0}` : null;
+  const match =
+    /^v?(\d+\.\d+\.\d+)(?:-linux\.(\d+(?:\.\d+)?)(?:-(\d{3}))?)?$/.exec(tag);
+  return match
+    ? `${match[1]}.${match[2] ?? 0}${match[3] ? `.${Number(match[3])}` : ''}`
+    : null;
 };
 
 // バージョン番号を比較する関数
