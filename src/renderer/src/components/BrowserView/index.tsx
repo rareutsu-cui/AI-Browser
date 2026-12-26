@@ -3,7 +3,9 @@ import { Box } from '@mui/material';
 
 import { BROWSERS } from '../../constants/browsers';
 import { appBridge } from '../../services/bridge';
+import { useBrowserLoadingStore } from '../../stores/useBrowserLoadingStore';
 import { ContentArea } from './ContentArea';
+import { RestartNotice } from './RestartNotice';
 import { TabBar } from './TabBar';
 import { UrlBar } from './UrlBar';
 
@@ -36,6 +38,11 @@ export const BrowserView = forwardRef<HTMLDivElement, BrowserViewProps>(
   ) => {
     const [browserUrls, setBrowserUrls] = useState<string[]>([]);
     const [isEditingBrowserShow, setIsEditingBrowserShow] = useState(false);
+    // 起動後にチェックを入れた AI。読み込まれるか「あとで」を押すまで再起動を案内する
+    const [newlyEnabledIds, setNewlyEnabledIds] = useState<string[]>([]);
+    const needsRestart = useBrowserLoadingStore((s) =>
+      newlyEnabledIds.some((id) => !s.loadedBrowserIds.includes(id)),
+    );
 
     // 現在のブラウザURLまたはターミナル名
     const currentBrowserUrl = useMemo(() => {
@@ -68,6 +75,19 @@ export const BrowserView = forwardRef<HTMLDivElement, BrowserViewProps>(
       setIsEditingBrowserShow(!isEditingBrowserShow);
     }, [isEditingBrowserShow]);
 
+    const handleToggleTabEnabled = useCallback(
+      (tabId: string) => {
+        const tab = tabs.find((t) => t.id === tabId);
+        if (tab?.type === 'browser') {
+          setNewlyEnabledIds((ids) =>
+            tab.enabled ? ids.filter((id) => id !== tabId) : [...ids, tabId],
+          );
+        }
+        onToggleTabEnabled(tabId);
+      },
+      [tabs, onToggleTabEnabled],
+    );
+
     // ブラウザのURL状態を監視
     useEffect(() => {
       appBridge.onUpdateUrls((newUrls) => {
@@ -97,7 +117,7 @@ export const BrowserView = forwardRef<HTMLDivElement, BrowserViewProps>(
           isEditingBrowserShow={isEditingBrowserShow}
           onTabChange={handleBrowserTabChange}
           onToggleEditMode={handleToggleEditMode}
-          onToggleTabEnabled={onToggleTabEnabled}
+          onToggleTabEnabled={handleToggleTabEnabled}
           onTabReorder={onTabReorder}
         />
 
@@ -113,6 +133,13 @@ export const BrowserView = forwardRef<HTMLDivElement, BrowserViewProps>(
           activeTabId={activeTabId}
           tabs={tabs}
         />
+
+        {needsRestart && !isEditingBrowserShow && (
+          <RestartNotice
+            onRestart={() => appBridge.restartApp()}
+            onLater={() => setNewlyEnabledIds([])}
+          />
+        )}
       </Box>
     );
   },

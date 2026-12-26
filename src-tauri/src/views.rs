@@ -5,6 +5,8 @@
 //! on_page_load と取り合ってデッドロックする恐れがあるため、必要な値を取り出して
 //! ロックを外してから呼ぶ。
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
@@ -129,16 +131,18 @@ fn set_service_bounds<R: Runtime>(
 }
 
 /// サービスの定義を登録する。WebView はここでは作らない。
-/// 起動時に全部を読み込むとメモリを大きく使うため、「更新」が押されたものだけ wake() で作る。
+/// 読み込みは load_at_startup() と「更新」（reload_current()）から wake() で行う。
 /// 2 回目以降（開発中の UI のリロードなど）は定義だけを更新し、表示を起動直後と同じ状態に戻す。
-pub fn register<R: Runtime>(app: &AppHandle<R>, defs: Vec<BrowserDef>) -> Result<(), String> {
+/// 戻り値は、起動後の最初の登録かどうか。
+pub fn register<R: Runtime>(app: &AppHandle<R>, defs: Vec<BrowserDef>) -> Result<bool, String> {
     let shared = app.state::<Shared>();
-    {
+    let is_first = {
         let mut views = shared.views.lock().unwrap();
         // WebView のラベルは ID から決まるため、ID の並びが同じときだけ定義を差し替える
         let same_ids = views.defs.len() == defs.len()
             && views.defs.iter().zip(&defs).all(|(a, b)| a.id == b.id);
-        if !views.created {
+        let is_first = !views.created;
+        if is_first {
             views.created = true;
             views.urls = defs.iter().map(|d| d.url.clone()).collect();
             views.initial_load_done = vec![false; defs.len()];
@@ -148,10 +152,12 @@ pub fn register<R: Runtime>(app: &AppHandle<R>, defs: Vec<BrowserDef>) -> Result
             views.current_index = 0;
         }
         views.is_terminal_active = true;
-    }
+        is_first
+    };
     // 読み込む前でも、開くページを URL 欄に出す
     let _ = app.emit_to(crate::UI_WEBVIEW, "update-urls", current_urls(app));
-    apply_visibility(app)
+    apply_visibility(app)?;
+    Ok(is_first)
 }
 
 /// 読み込んである（WebView がある）サービスの ID
@@ -170,6 +176,65 @@ fn emit_loaded_services<R: Runtime>(app: &AppHandle<R>) {
 /// 開き直す URL。サービス外（ログイン途中のページなど）で終わっていたら最初のページにする。
 fn resume_url(def: &BrowserDef, last: Option<&String>) -> String {
     last.filter(|url| def.matches(url)).unwrap_or(&def.url).clone()
+}
+
+/// 起動時に読み込む数の上限。これを超えた分は休ませておき、「更新」で起こす。
+const STARTUP_LIMIT: usize = 5;
+
+/// 起動時に読み込むサービスの位置。チェックが入ったものを、タブの並び順に上限まで選ぶ。
+/// 並び順は、タブを動かしたときに保存される（保存が無ければ定義の順）。
+fn startup_targets(
+    defs: &[BrowserDef],
+    enabled: &BTreeMap<String, bool>,
+    tab_orders: &BTreeMap<String, f64>,
+) -> Vec<usize> {
+    let mut targets: Vec<usize> = (0..defs.len())
+        .filter(|&i| enabled.get(&defs[i].id) == Some(&true))
+        .collect();
+    let order = |i: usize| tab_orders.get(&defs[i].id).copied().unwrap_or(f64::MAX);
+    targets.sort_by(|&a, &b| order(a).total_cmp(&order(b)));
+    targets.truncate(STARTUP_LIMIT);
+    targets
+}
+
+/// 起動時に、チェックが入ったサービスを 1 つずつ読み込む。
+/// 同時に読み込むと CPU とメモリの山が重なるため、前の読み込みが終わるのを待つ。
+pub async fn load_at_startup<R: Runtime>(app: AppHandle<R>) {
+    const STEP: std::time::Duration = std::time::Duration::from_millis(200);
+    let shared = app.state::<Shared>();
+    let targets = {
+        let state = shared.state.lock().unwrap().clone();
+        let views = shared.views.lock().unwrap();
+        startup_targets(&views.defs, &state.enabled_browsers, &state.tab_orders)
+    };
+    // 仮の大きさで読み込まないよう、表示領域の大きさが届くまで待つ（最長 5 秒）
+    for _ in 0..25 {
+        if shared.views.lock().unwrap().content_size.is_some() {
+            break;
+        }
+        tokio::time::sleep(STEP).await;
+    }
+    for index in targets {
+        // 待っている間にチェックが外れたか、「更新」で先に読み込まれたものは飛ばす
+        let id = shared.views.lock().unwrap().defs[index].id.clone();
+        let is_enabled =
+            shared.state.lock().unwrap().enabled_browsers.get(&id) == Some(&true);
+        if !is_enabled || service_webview(&app, &id).is_some() {
+            continue;
+        }
+        if let Err(error) = wake(&app, index) {
+            log::warn!("起動時の読み込みに失敗: {id}: {error}");
+            continue;
+        }
+        // 終わらないページがあっても、20 秒で次へ進む
+        for _ in 0..100 {
+            tokio::time::sleep(STEP).await;
+            let done = shared.views.lock().unwrap().initial_load_done.get(index).copied();
+            if done != Some(false) || service_webview(&app, &id).is_none() {
+                break;
+            }
+        }
+    }
 }
 
 /// サービスの WebView を作って読み込む。前回のページがあれば、そこを開き直す。
@@ -321,7 +386,11 @@ pub fn apply_visibility<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
             continue;
         };
         if Some(i) == visible {
+            // GTK は隠れているウィジェットの大きさの変更を無視するため、Linux では先に表示する
+            #[cfg(target_os = "linux")]
+            webview.show().map_err(|e| e.to_string())?;
             set_service_bounds(&webview, rect)?;
+            #[cfg(not(target_os = "linux"))]
             webview.show().map_err(|e| e.to_string())?;
         } else {
             webview.hide().map_err(|e| e.to_string())?;
@@ -627,6 +696,32 @@ mod tests {
         assert_eq!(resume_url(&def, Some(&chat)), chat);
         assert_eq!(resume_url(&def, Some(&login)), def.url);
         assert_eq!(resume_url(&def, None), def.url);
+    }
+
+    #[test]
+    fn startup_loads_checked_services_in_tab_order_up_to_the_limit() {
+        let ids = ["A", "B", "C", "D", "E", "F", "G"];
+        let defs: Vec<BrowserDef> = ids
+            .iter()
+            .enumerate()
+            .map(|(index, id)| BrowserDef {
+                id: id.to_string(),
+                label: id.to_string(),
+                index,
+                url: String::new(),
+                url_patterns: vec![],
+            })
+            .collect();
+        let mut enabled: BTreeMap<String, bool> =
+            ids.iter().map(|id| (id.to_string(), true)).collect();
+        assert_eq!(startup_targets(&defs, &enabled, &BTreeMap::new()), [0, 1, 2, 3, 4]);
+
+        enabled.insert("B".into(), false);
+        enabled.remove("C");
+        let orders: BTreeMap<String, f64> =
+            [("G", 0.0), ("A", 1.0), ("D", 2.0)].map(|(id, n)| (id.to_string(), n)).into();
+        assert_eq!(startup_targets(&defs, &enabled, &orders), [6, 0, 3, 4, 5]);
+        assert!(startup_targets(&defs, &BTreeMap::new(), &orders).is_empty());
     }
 
     #[test]

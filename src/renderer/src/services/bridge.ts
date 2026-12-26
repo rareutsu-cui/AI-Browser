@@ -211,6 +211,8 @@ export const appBridge = {
     send('send_key_to_view', { keyCode, modifiers }),
   reloadCurrentView: (): void => send('reload_current_view'),
   reloadAllViews: (): void => send('reload_all_views'),
+  /** 設定の保存と同じキューなので、直前のチェックの変更も保存されてから起動し直す */
+  restartApp: (): void => send('restart_app'),
   openExternalLink: (url: string): void => send('open_external_link', { url }),
 
   sendIsDarkModeToMain: (isDarkMode: boolean): void =>

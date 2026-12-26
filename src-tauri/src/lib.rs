@@ -150,7 +150,9 @@ async fn init(
     };
     let logs = shared.logs.lock().unwrap().clone();
 
-    views::register(&app, browsers.clone())?;
+    if views::register(&app, browsers.clone())? {
+        tauri::async_runtime::spawn(views::load_at_startup(app.clone()));
+    }
     show_main_window(&app);
     migrate::offer_electron_uninstall(&app);
 
@@ -265,6 +267,13 @@ async fn update_state(app: AppHandle, patch: state::StatePatch) {
             log::warn!("AI WebView を休眠にできませんでした: {error}");
         }
     }
+}
+
+/// 設定を保存してアプリを起動し直す。ターミナルの後片付けは RunEvent::Exit で行う。
+#[tauri::command]
+async fn restart_app(app: AppHandle) {
+    save_now(&app);
+    app.request_restart();
 }
 
 #[tauri::command]
@@ -486,6 +495,7 @@ pub fn run() {
             send_key_to_view,
             open_external_link,
             update_state,
+            restart_app,
             set_logs,
             terminal_create,
             terminal_destroy,
