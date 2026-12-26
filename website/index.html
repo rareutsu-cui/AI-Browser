@@ -6,7 +6,7 @@
 
 header .bar{min-height:64px}.hero{padding-bottom:16px}.release{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px;margin-top:32px;margin-bottom:32px}.release h2{font-size:28px}.release h3{margin-top:24px}.section li{margin-bottom:6px}.section p{color:#c3d0de}.shot figcaption{color:var(--muted)}footer{border-top:1px solid var(--line)}pre{white-space:pre-wrap;overflow-wrap:anywhere}p code{overflow-wrap:anywhere}.band .section{padding-top:32px;padding-bottom:32px}a.primary:hover{text-decoration:none;filter:brightness(1.1)}
 </style></head><body>
-<header><div class="bar"><a class="brand" href="#top"><span class="logo">A</span> AI-Browser <small>Linux</small></a><nav aria-label="ページ内"><a href="#changes">変更点</a><a href="#install">導入</a><a href="#notes">確認事項</a><a href="#nightly">ナイトリー版</a><a class="navdl" href="#downloads">ダウンロード ↗</a></nav></div></header>
+<header><div class="bar"><a class="brand" href="#top"><span class="logo">A</span> AI-Browser <small>Linux</small></a><nav aria-label="ページ内"><a href="#changes">変更点</a><a href="#install">導入</a><a href="#notes">確認事項</a><a href="#nightly">2.0.4-3.1</a><a class="navdl" href="#downloads">ダウンロード ↗</a></nav></div></header>
 <main id="top"><section class="hero wrap"><p class="eyebrow"><i></i> v2.0.4-linux.3 · UBUNTU AMD64</p>
 <h1>AI-Browser：Linux版<br><em>独自ビルド</em></h1>
 <p class="lead">複数のAIチャットとエディターをひとつの画面で。<br>AI-Browser 2.0.3をベースにしたUbuntu向け非公式ビルドです。</p>
@@ -81,15 +81,18 @@ header .bar{min-height:64px}.hero{padding-bottom:16px}.release{background:var(--
 <li>AppImageは動作が安定しないため公開保留です。最新版のCI生成物はdebのみで、tar.gzは以前のローカルビルドを別枠で掲載しています。</li>
 </ul>
 
-</div></div><section class="wrap section"><h2 id="nightly">ナイトリー版：コピー診断版（ボランティア向け）</h2>
-<p>コピー、貼り付け、文字入力のまわりの不具合を調べるためのテスト版です。<strong>協力してもよいという方に、使ってみていただきたい版です。</strong>普段使いには、上の通常版をお使いください。</p>
-<p><a class="primary" href="https://github.com/rareutsu-cui/AI-Browser/releases/download/nightly-copy-diag-1/AI-Browser-Copy-Diag_2.0.4_amd64.deb">コピー診断版debをダウンロード（約10 MB）</a></p>
-<p><a href="https://github.com/rareutsu-cui/AI-Browser/releases/download/nightly-copy-diag-1/SHA256SUMS">SHA256SUMS</a> ／ <a href="https://github.com/rareutsu-cui/AI-Browser/releases/tag/nightly-copy-diag-1">リリース詳細</a> ／ <a href="https://github.com/rareutsu-cui/AI-Browser/blob/feature/chatgpt-send-diagnostics/docs/nightly-copy-diag.md">試していただきたいことと、投稿の文面</a> ／ <a href="https://github.com/rareutsu-cui/AI-Browser/issues/new">結果を投稿する</a></p>
+</div></div><section class="wrap section"><h2 id="nightly">2.0.4-3.1：コピー診断版＆リソース軽減版</h2>
+<p><strong>当面は、この系統を更新の対象とします。</strong>コピー、貼り付け、文字入力のまわりの不具合を調べながら、メモリとCPUの消費を抑えたテスト版です。<strong>協力してもよいという方に、使ってみていただきたい版です。</strong>安定を優先する方は、上の通常版（第3版）をお使いください。</p>
+<p><a class="primary" href="https://github.com/rareutsu-cui/AI-Browser/releases/download/v2.0.4-linux.3.1/AI-Browser-Copy-Diag_2.0.4_amd64.deb">2.0.4-3.1のdebをダウンロード（約10 MB）</a></p>
+<p><a href="https://github.com/rareutsu-cui/AI-Browser/releases/download/v2.0.4-linux.3.1/SHA256SUMS">SHA256SUMS</a> ／ <a href="https://github.com/rareutsu-cui/AI-Browser/releases/tag/v2.0.4-linux.3.1">リリース詳細</a> ／ <a href="https://github.com/rareutsu-cui/AI-Browser/blob/feature/chatgpt-send-diagnostics/docs/nightly-copy-diag.md">試していただきたいことと、投稿の文面</a> ／ <a href="https://github.com/rareutsu-cui/AI-Browser/issues/new">結果を投稿する</a></p>
 <ul>
+<li>起動時にAIを読み込みません。タブを開いて「更新」を押したAIだけを読み込みます。</li>
+<li>歯車でチェックを外したAIは、その場で休眠してメモリを空けます。画面に書きかけの文章は消えます。</li>
+<li>AIの画面の裏で動き続け、何もしていなくてもCPUを使っていた不具合を修正しました。</li>
 <li>使ってくださる方は、気づいたことの投稿にご協力ください。「問題なく使えた」という報告も助かります。投稿は任意です。</li>
 <li>コピーの成否などをPCの中に記録します。アプリが外部へ送ることはありません。会話の本文、コピーした内容、URL、認証情報は記録しません。</li>
 <li>投稿は誰でも読めます。会話の本文、個人情報、パスワード、APIキーは書かないでください。</li>
-<li>通常版とは別のアプリとして入り、ログインも別です。この版の実機での動作は未確認です。</li>
+<li>通常版とは別のアプリとして入り、ログインも別です。「更新」を押したAIだけが読み込まれることは、Ubuntu 26.04（Cinnamon）の実機で確認しました。休眠から戻したときのログインと会話の維持は未確認です。</li>
 </ul>
 </section><section class="wrap section"><h2 id="license">ライセンス・注意</h2>
 <ul>
