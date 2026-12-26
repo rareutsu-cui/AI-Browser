@@ -19,13 +19,15 @@ const check = async (tag_name, ok = true) => {
 const r = mod.LINUX_REVISION;
 
 test('ignores the same or older revision', async () => {
-  assert.equal(await check(`v2.0.4-linux.${r}`), null);
+  assert.equal(r, '3.1.1');
+  assert.equal(await check('v2.0.4-linux.3.1-001'), null);
+  assert.equal(await check('v2.0.4-linux.3.1'), null);
   assert.equal(await check('v2.0.4-linux.3'), null);
   assert.equal(await check('v2.0.4-linux.2'), null);
   assert.equal(await check('v2.0.4'), null);
 });
 test('reports a newer revision or version', async () => {
-  assert.equal(await check('v2.0.4-linux.3.1-001'), '2.0.4-linux.3.1-001');
+  assert.equal(await check('v2.0.4-linux.3.1-002'), '2.0.4-linux.3.1-002');
   assert.equal(await check('v2.0.4-linux.3.2'), '2.0.4-linux.3.2');
   assert.equal(mod.compareVersions(mod.versionFromTag('v2.0.4-linux.3.1-012'), mod.versionFromTag('v2.0.4-linux.3.1-002')), 1);
   assert.equal(await check('v2.0.4-linux.4'), '2.0.4-linux.4');

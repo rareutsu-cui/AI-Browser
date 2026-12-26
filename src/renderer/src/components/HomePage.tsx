@@ -365,6 +365,43 @@ export const HomePage = ({ darkMode, setDarkMode }: HomePageProps) => {
     toast('Copied to clipboard.');
   };
 
+  // AI の画面で選んだ文章を、エディタの末尾に加える（書きかけの文章は消さない）
+  const handleImportSelection = async () => {
+    try {
+      const text = (await appBridge.readSelection())
+        .replace(/^\s*\n|\s+$/g, '');
+      if (!text) {
+        toast('AI の画面で文章を選んでから押してください。');
+        return;
+      }
+      const editors = monaco.editor.getEditors();
+      const editor =
+        editors.find((e) => e === lastFocusedEditorRef.current) ?? editors[0];
+      const model = editor?.getModel();
+      if (!editor || !model) return;
+      const end = model.getFullModelRange().getEndPosition();
+      const current = model.getValue();
+      const separator =
+        current.trim() === '' ? '' : current.endsWith('\n') ? '\n' : '\n\n';
+      // 1 回の「元に戻す」で、今回の取り込みだけが戻るように区切る
+      editor.pushUndoStop();
+      editor.executeEdits('import-selection', [
+        {
+          range: monaco.Range.fromPositions(end),
+          text: `${separator}${text}\n`,
+          forceMoveMarkers: true,
+        },
+      ]);
+      editor.pushUndoStop();
+      const position = model.getFullModelRange().getEndPosition();
+      editor.setPosition(position);
+      editor.revealPosition(position);
+      editor.focus();
+    } catch (error) {
+      toast.error(String(error));
+    }
+  };
+
   // ログを削除（イベントハンドラー）
   const handleDeleteLog = (logId: number, event: React.MouseEvent) => {
     event.stopPropagation();
@@ -547,6 +584,7 @@ export const HomePage = ({ darkMode, setDarkMode }: HomePageProps) => {
             onClearClick={handleClearButtonClick}
             onSaveClick={handleSaveButtonClick}
             onCopyClick={handleCopyButtonClick}
+            onImportSelection={handleImportSelection}
             onSendClick={handleSendButtonClick}
             sendTargets={sendTargets}
             onToggleSendTarget={handleToggleSendTarget}

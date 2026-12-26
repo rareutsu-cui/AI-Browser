@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ContentPaste, FactCheck, MenuOpen, Save, Send } from '@mui/icons-material';
+import {
+  ContentPaste,
+  FactCheck,
+  MenuOpen,
+  Save,
+  SaveAlt,
+  Send,
+} from '@mui/icons-material';
 import {
   Box,
   Button,
@@ -64,6 +71,7 @@ interface EditorToolbarProps {
   onClearClick: () => void;
   onSaveClick: () => void;
   onCopyClick: () => void;
+  onImportSelection: () => void;
   onSendClick: (sendToAll: boolean) => void;
   onToggleSendTarget: (tabId: string) => void;
   boilerplates: Record<string, string>;
@@ -113,6 +121,7 @@ export function EditorToolbar({
   onClearClick,
   onSaveClick,
   onCopyClick,
+  onImportSelection,
   onSendClick,
   onToggleSendTarget,
   boilerplates,
@@ -316,6 +325,29 @@ export function EditorToolbar({
               onClick={() => void diagnose()}
             >
               送信診断
+            </Button>
+          </span>
+        </Tooltip>
+
+        <Tooltip
+          title="AIの画面で選んだ文章を、エディタの末尾に加えます"
+          arrow
+        >
+          <span>
+            <Button
+              variant="outlined"
+              size="small"
+              sx={{ ml: 1, whiteSpace: 'nowrap' }}
+              startIcon={<SaveAlt />}
+              disabled={
+                !isInitialized ||
+                activeTab?.type !== 'browser' ||
+                isTerminalActive ||
+                isActiveSleeping
+              }
+              onClick={onImportSelection}
+            >
+              取り込む
             </Button>
           </span>
         </Tooltip>

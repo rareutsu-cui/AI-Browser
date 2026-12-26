@@ -47,6 +47,7 @@ interface EditorViewProps {
   onClearClick: () => void;
   onSaveClick: () => void;
   onCopyClick: () => void;
+  onImportSelection: () => void;
   onSendClick: (sendToAll: boolean) => void;
   sendTargets: Record<string, boolean>;
   onToggleSendTarget: (tabId: string) => void;
@@ -120,6 +121,7 @@ export const EditorView = forwardRef<HTMLDivElement, EditorViewProps>(
       onClearClick,
       onSaveClick,
       onCopyClick,
+      onImportSelection,
       onSendClick,
       sendTargets,
       onToggleSendTarget,
@@ -227,6 +229,7 @@ export const EditorView = forwardRef<HTMLDivElement, EditorViewProps>(
           onClearClick={onClearClick}
           onSaveClick={onSaveClick}
           onCopyClick={onCopyClick}
+          onImportSelection={onImportSelection}
           onSendClick={onSendClick}
           sendTargets={sendTargets}
           onToggleSendTarget={onToggleSendTarget}

@@ -204,6 +204,8 @@ export const appBridge = {
     editorEmpty: boolean;
     debugLogSaved?: boolean;
   }> => invoke('diagnose_service', { serviceId }),
+  /** 表示中の AI の画面で選んである文章を読む。クリップボードは使わない */
+  readSelection: (): Promise<string> => invoke<string>('read_selection'),
   /** 表示中のタブにキーを送る。テキスト送信と同じキューなので、送信スクリプトの後に届く */
   sendKeyToView: (keyCode: string, modifiers: string[] = []): void =>
     send('send_key_to_view', { keyCode, modifiers }),

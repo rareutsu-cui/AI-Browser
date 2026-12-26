@@ -436,6 +436,35 @@ pub fn send_text<R: Runtime>(
     Ok(())
 }
 
+/// 表示中の AI の画面で選択されている文章を返す。選択が無ければ空文字。
+/// 押したときだけ読み、記録には残さない。クリップボードも使わない。
+pub async fn read_selection<R: Runtime>(app: &AppHandle<R>) -> Result<String, String> {
+    let shared = app.state::<Shared>();
+    let id = {
+        let views = shared.views.lock().unwrap();
+        views
+            .visible_index()
+            .and_then(|i| views.defs.get(i).map(|d| d.id.clone()))
+    };
+    let webview = id
+        .and_then(|id| service_webview(app, &id))
+        .ok_or("AI のタブを開いてください")?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let tx = std::sync::Mutex::new(Some(tx));
+    webview
+        .eval_with_callback(include_str!("../scripts/read-selection.js"), move |result| {
+            if let Some(tx) = tx.lock().unwrap().take() {
+                let _ = tx.send(result);
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    let result = tokio::time::timeout(std::time::Duration::from_secs(5), rx)
+        .await
+        .map_err(|_| "AI の画面から応答がありません".to_string())?
+        .map_err(|_| "選んだ文章を読み取れませんでした".to_string())?;
+    serde_json::from_str(&result).map_err(|_| "選んだ文章を読み取れませんでした".to_string())
+}
+
 fn other_diagnostic(service_id: &str) -> String {
     format!("({})({})", include_str!("../scripts/diagnose-other-services.js"),
         serde_json::to_string(service_id).unwrap())

@@ -224,6 +224,11 @@ async fn diagnose_service(app: AppHandle, service_id: String) -> Result<Value, S
 }
 
 #[tauri::command]
+async fn read_selection(app: AppHandle) -> Result<String, String> {
+    views::read_selection(&app).await
+}
+
+#[tauri::command]
 async fn reload_current_view(app: AppHandle) -> Result<(), String> {
     views::reload_current(&app)
 }
@@ -475,6 +480,7 @@ pub fn run() {
             select_browser_tab,
             send_text,
             diagnose_service,
+            read_selection,
             reload_current_view,
             reload_all_views,
             send_key_to_view,
