@@ -12,6 +12,7 @@ interface DraggableTabProps {
   index: number;
   label: string;
   loading: boolean;
+  sleeping: boolean;
   enabled: boolean;
   isEditingBrowserShow: boolean;
   isTerminal: boolean;
@@ -26,6 +27,7 @@ export function DraggableTab({
   index,
   label,
   loading,
+  sleeping,
   enabled,
   isEditingBrowserShow,
   isTerminal,
@@ -65,6 +67,7 @@ export function DraggableTab({
         index={index}
         label={label}
         loading={loading}
+        sleeping={sleeping}
         onClick={onClick}
         icon={icon}
         tabId={tabId}

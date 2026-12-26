@@ -150,7 +150,7 @@ async fn init(
     };
     let logs = shared.logs.lock().unwrap().clone();
 
-    views::create_all(&app, browsers.clone())?;
+    views::register(&app, browsers.clone())?;
     show_main_window(&app);
     migrate::offer_electron_uninstall(&app);
 
@@ -185,6 +185,11 @@ async fn init(
 #[tauri::command]
 async fn current_urls(app: AppHandle) -> Vec<String> {
     views::current_urls(&app)
+}
+
+#[tauri::command]
+async fn loaded_services(app: AppHandle) -> Vec<String> {
+    views::loaded_services(&app)
 }
 
 #[tauri::command]
@@ -245,9 +250,15 @@ async fn open_external_link(app: AppHandle, url: String) {
 #[tauri::command]
 async fn update_state(app: AppHandle, patch: state::StatePatch) {
     let is_dark_mode = patch.is_dark_mode;
+    let browsers_changed = patch.enabled_browsers.is_some();
     app.state::<Shared>().state.lock().unwrap().apply(patch);
     if let (Some(is_dark), Some(window)) = (is_dark_mode, app.get_window(MAIN_WINDOW)) {
         let _ = window.set_theme(Some(theme(is_dark)));
+    }
+    if browsers_changed {
+        if let Err(error) = views::sleep_disabled(&app) {
+            log::warn!("AI WebView を休眠にできませんでした: {error}");
+        }
     }
 }
 
@@ -459,6 +470,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             init,
             current_urls,
+            loaded_services,
             set_browser_size,
             select_browser_tab,
             send_text,

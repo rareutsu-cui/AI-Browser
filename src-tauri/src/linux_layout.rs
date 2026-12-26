@@ -47,6 +47,14 @@ pub fn install<R: Runtime>(ui: &Webview<R>) -> tauri::Result<()> {
     })
 }
 
+/// 閉じた WebView の配置を忘れる。残すと、同じ名前で作り直したときに
+/// 「変化なし」とみなされ、配置されない。
+pub fn forget<R: Runtime>(app: &tauri::AppHandle<R>, label: String) {
+    let _ = app.run_on_main_thread(move || {
+        LAST_BOUNDS.with(|cache| cache.borrow_mut().remove(&label));
+    });
+}
+
 pub fn set_bounds<R: Runtime>(
     view: &Webview<R>,
     rect: Rect,

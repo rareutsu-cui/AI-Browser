@@ -260,6 +260,14 @@ export const appBridge = {
   onUpdateLoadingStatus: (callback: (status: LoadingStatus) => void): void =>
     on('loading-status', callback),
   removeUpdateLoadingStatusListener: (): void => removeAll('loading-status'),
+  /** 読み込んである AI の ID。「更新」で増え、チェックを外すと減る */
+  onUpdateLoadedServices: (callback: (ids: string[]) => void): void => {
+    on<string[]>('loaded-services', callback);
+    invoke<string[]>('loaded_services')
+      .then(callback)
+      .catch(() => {});
+  },
+  removeUpdateLoadedServicesListener: (): void => removeAll('loaded-services'),
   onScriptError: (callback: (error: ScriptError) => void): void =>
     on('script-error', callback),
   removeScriptErrorListener: (): void => removeAll('script-error'),

@@ -135,6 +135,9 @@ export function EditorToolbar({
   sendButtonTouchRippleRef,
 }: EditorToolbarProps) {
   const browserLoadings = useBrowserLoadingStore((s) => s.browserLoadings);
+  const loadedBrowserIds = useBrowserLoadingStore((s) => s.loadedBrowserIds);
+  const isActiveSleeping =
+    activeTab?.type === 'browser' && !loadedBrowserIds.includes(activeTab.id);
   const theme = useTheme();
   const [diagnosticOpen, setDiagnosticOpen] = useState(false);
   const [diagnosticText, setDiagnosticText] = useState('');
@@ -216,9 +219,11 @@ export function EditorToolbar({
     }, 200);
   };
 
-  // 一括送信対象のブラウザタブ（ターミナルとNANIを除外）
+  // 一括送信対象のブラウザタブ（ターミナルとNANI、休んでいる AI を除外）
   const enabledBrowserIds = new Set(
-    visibleTabs.filter((tab) => tab.type === 'browser').map((tab) => tab.id),
+    visibleTabs
+      .filter((tab) => tab.type === 'browser' && loadedBrowserIds.includes(tab.id))
+      .map((tab) => tab.id),
   );
   const sendTargetBrowsers = BROWSERS.filter(
     (b) => enabledBrowserIds.has(b.id) && !EXCLUDED_SEND_TARGET_IDS.has(b.id),
@@ -307,7 +312,7 @@ export function EditorToolbar({
               size="small"
               sx={{ ml: 1, whiteSpace: 'nowrap' }}
               startIcon={<FactCheck />}
-              disabled={!isInitialized || activeTab?.type !== 'browser' || !diagnosticIds.has(activeTab.id) || isTerminalActive}
+              disabled={!isInitialized || activeTab?.type !== 'browser' || !diagnosticIds.has(activeTab.id) || isTerminalActive || isActiveSleeping}
               onClick={() => void diagnose()}
             >
               送信診断
@@ -407,16 +412,19 @@ export function EditorToolbar({
               title={`Send to ${activeTab.label} (${commandKey} + Enter)`}
               arrow
             >
-              <Button
-                ref={sendButtonRef}
-                touchRippleRef={sendButtonTouchRippleRef}
-                variant="contained"
-                sx={{ width: 100, mr: 1 }}
-                startIcon={<Send sx={{ mr: -0.5 }} />}
-                onClick={() => onSendClick(false)}
-              >
-                {activeTab.label}
-              </Button>
+              <span>
+                <Button
+                  ref={sendButtonRef}
+                  touchRippleRef={sendButtonTouchRippleRef}
+                  variant="contained"
+                  sx={{ width: 100, mr: 1 }}
+                  startIcon={<Send sx={{ mr: -0.5 }} />}
+                  disabled={isActiveSleeping}
+                  onClick={() => onSendClick(false)}
+                >
+                  {activeTab.label}
+                </Button>
+              </span>
             </Tooltip>
             {/* biome-ignore lint/a11y/noStaticElementInteractions: hover container for popper */}
             <span

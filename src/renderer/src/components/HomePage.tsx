@@ -13,6 +13,7 @@ import { useLogManager } from '../hooks/useLogManager';
 import { useResizeObserver } from '../hooks/useResizeObserver';
 import { useTabManager } from '../hooks/useTabManager';
 import { terminalService } from '../services/terminalService';
+import { useBrowserLoadingStore } from '../stores/useBrowserLoadingStore';
 import { useEditorStore } from '../stores/useEditorStore';
 import { BrowserView } from './BrowserView';
 import { EditorView } from './EditorView';
@@ -254,6 +255,18 @@ export const HomePage = ({ darkMode, setDarkMode }: HomePageProps) => {
 
     if (isEmpty) {
       toast('Failed to send. (Prompt is empty)');
+      return;
+    }
+
+    // 休んでいる AI には届かないので、書いた文章を消さずに知らせる
+    if (
+      !sendToAll &&
+      activeTab?.type === 'browser' &&
+      !useBrowserLoadingStore
+        .getState()
+        .loadedBrowserIds.includes(activeTab.id)
+    ) {
+      toast(`${activeTab.label} は休んでいます。「更新」を押してから送ってください。`);
       return;
     }
 

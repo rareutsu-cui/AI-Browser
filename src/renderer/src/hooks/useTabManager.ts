@@ -62,6 +62,9 @@ export function useTabManager(): UseTabManagerReturn {
   const [enabledTabs, setEnabledTabs] = useState<Record<string, boolean>>({});
   const [sendTargets, setSendTargets] = useState<Record<string, boolean>>({});
   const setBrowserLoading = useBrowserLoadingStore((s) => s.setBrowserLoading);
+  const setLoadedBrowserIds = useBrowserLoadingStore(
+    (s) => s.setLoadedBrowserIds,
+  );
 
   // ローディング状態の監視（ストアに直接書き込み）
   useEffect(() => {
@@ -79,6 +82,12 @@ export function useTabManager(): UseTabManagerReturn {
       appBridge.removeUpdateLoadingStatusListener();
     };
   }, [setBrowserLoading]);
+
+  // 読み込んである AI の監視
+  useEffect(() => {
+    appBridge.onUpdateLoadedServices(setLoadedBrowserIds);
+    return () => appBridge.removeUpdateLoadedServicesListener();
+  }, [setLoadedBrowserIds]);
 
   // 初期化
   useEffect(() => {
@@ -282,8 +291,14 @@ export function useTabManager(): UseTabManagerReturn {
         );
         appBridge.sendEnabledTerminalsToMain(enabledTerminalsArray);
       }
+
+      // 開いているタブのチェックを外したら、残っているタブへ移る
+      if (!newEnabledState && tabId === activeTabId) {
+        const next = visibleTabs.find((t) => t.id !== tabId);
+        if (next) selectTab(next.id);
+      }
     },
-    [tabsWithEnabled, enabledTabs],
+    [tabsWithEnabled, enabledTabs, activeTabId, visibleTabs, selectTab],
   );
 
   // 送信対象の切り替え

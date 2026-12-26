@@ -1,6 +1,9 @@
 import { forwardRef } from 'react';
-import { Box, CircularProgress } from '@mui/material';
+import { ReplayOutlined } from '@mui/icons-material';
+import { Box, Button, Typography } from '@mui/material';
 
+import { appBridge } from '../../services/bridge';
+import { useBrowserLoadingStore } from '../../stores/useBrowserLoadingStore';
 import { TerminalView } from '../TerminalView';
 
 import type { Tab } from '../../types/tab.types';
@@ -13,6 +16,13 @@ interface ContentAreaProps {
 
 export const ContentArea = forwardRef<HTMLDivElement, ContentAreaProps>(
   ({ isTerminalActive, activeTabId, tabs }, ref) => {
+    const activeBrowser = tabs.find(
+      (tab) => tab.id === activeTabId && tab.type === 'browser',
+    );
+    const isLoaded = useBrowserLoadingStore((s) =>
+      s.loadedBrowserIds.includes(activeTabId ?? ''),
+    );
+
     return (
       <Box
         sx={{
@@ -24,11 +34,32 @@ export const ContentArea = forwardRef<HTMLDivElement, ContentAreaProps>(
         }}
         ref={ref}
       >
-        {/* ブラウザビュー表示エリア */}
+        {/* ブラウザビュー表示エリア。読み込んだ AI の WebView がこの上に重なる。
+            重なって見えなくても描き直しは続くので、動く表示を置かないこと */}
         <Box
-          sx={{ display: isTerminalActive ? 'none' : 'block', height: '100%' }}
+          sx={{
+            display: isTerminalActive ? 'none' : 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 2,
+            height: '100%',
+          }}
         >
-          <CircularProgress sx={{ mt: 'calc(50% + 50px)' }} />
+          {activeBrowser && !isLoaded && (
+            <>
+              <Typography color="text.secondary">
+                {activeBrowser.label} は休んでいます。「更新」を押すと読み込みます。
+              </Typography>
+              <Button
+                variant="outlined"
+                startIcon={<ReplayOutlined sx={{ transform: 'scaleX(-1)' }} />}
+                onClick={() => appBridge.reloadCurrentView()}
+              >
+                更新
+              </Button>
+            </>
+          )}
         </Box>
 
         {/* ターミナルビューを常にレンダリングし、表示/非表示をCSSで制御 */}

@@ -128,80 +128,127 @@ fn set_service_bounds<R: Runtime>(
     }
 }
 
-/// 全サービスの子 WebView を作る。
-/// 2 回目以降（開発中の UI のリロードなど）は作り直さず、定義を更新して表示を起動直後と
-/// 同じ状態（先頭タブを表示）に戻す。リロード後の UI は先頭タブを選んだ状態で始まるため。
-pub fn create_all<R: Runtime>(app: &AppHandle<R>, defs: Vec<BrowserDef>) -> Result<(), String> {
+/// サービスの定義を登録する。WebView はここでは作らない。
+/// 起動時に全部を読み込むとメモリを大きく使うため、「更新」が押されたものだけ wake() で作る。
+/// 2 回目以降（開発中の UI のリロードなど）は定義だけを更新し、表示を起動直後と同じ状態に戻す。
+pub fn register<R: Runtime>(app: &AppHandle<R>, defs: Vec<BrowserDef>) -> Result<(), String> {
+    let shared = app.state::<Shared>();
+    {
+        let mut views = shared.views.lock().unwrap();
+        // WebView のラベルは ID から決まるため、ID の並びが同じときだけ定義を差し替える
+        let same_ids = views.defs.len() == defs.len()
+            && views.defs.iter().zip(&defs).all(|(a, b)| a.id == b.id);
+        if !views.created {
+            views.created = true;
+            views.urls = defs.iter().map(|d| d.url.clone()).collect();
+            views.initial_load_done = vec![false; defs.len()];
+            views.defs = defs;
+        } else if same_ids {
+            views.defs = defs;
+            views.current_index = 0;
+        }
+        views.is_terminal_active = true;
+    }
+    // 読み込む前でも、開くページを URL 欄に出す
+    let _ = app.emit_to(crate::UI_WEBVIEW, "update-urls", current_urls(app));
+    apply_visibility(app)
+}
+
+/// 読み込んである（WebView がある）サービスの ID
+pub fn loaded_services<R: Runtime>(app: &AppHandle<R>) -> Vec<String> {
+    let defs = app.state::<Shared>().views.lock().unwrap().defs.clone();
+    defs.into_iter()
+        .map(|def| def.id)
+        .filter(|id| service_webview(app, id).is_some())
+        .collect()
+}
+
+fn emit_loaded_services<R: Runtime>(app: &AppHandle<R>) {
+    let _ = app.emit_to(crate::UI_WEBVIEW, "loaded-services", loaded_services(app));
+}
+
+/// 開き直す URL。サービス外（ログイン途中のページなど）で終わっていたら最初のページにする。
+fn resume_url(def: &BrowserDef, last: Option<&String>) -> String {
+    last.filter(|url| def.matches(url)).unwrap_or(&def.url).clone()
+}
+
+/// サービスの WebView を作って読み込む。前回のページがあれば、そこを開き直す。
+fn wake<R: Runtime>(app: &AppHandle<R>, index: usize) -> Result<(), String> {
     let shared = app.state::<Shared>();
     let window = main_window(app).ok_or("main window not found")?;
     let browser_width = shared.state.lock().unwrap().browser_width;
-
-    let (content_size, _current_index) = {
+    let (def, url, content_size) = {
         let mut views = shared.views.lock().unwrap();
-        if views.created {
-            // WebView のラベルは ID から決まるため、ID の並びが同じときだけ定義を差し替える
-            let same_ids = views.defs.len() == defs.len()
-                && views.defs.iter().zip(&defs).all(|(a, b)| a.id == b.id);
-            if same_ids {
-                views.defs = defs;
-            }
-            views.current_index = 0;
-            views.is_terminal_active = true;
-            drop(views);
-            return apply_visibility(app);
+        let Some(def) = views.defs.get(index).cloned() else {
+            return Ok(());
+        };
+        let url = resume_url(&def, views.urls.get(index));
+        if let Some(done) = views.initial_load_done.get_mut(index) {
+            *done = false;
         }
-        views.is_terminal_active = true;
-        views.created = true;
-        views.urls = defs.iter().map(|d| d.url.clone()).collect();
-        views.initial_load_done = vec![false; defs.len()];
-        views.defs = defs.clone();
-        (views.content_size, views.current_index)
+        (def, url, views.content_size)
     };
-
-    // 初期ロードは全タブを表示サイズで行う。極小サイズで読み込むと
-    // Cloudflare などの判定が失敗することがあったため（Electron 版と同じ方針）。
-    // 表示中以外のタブは初回ロード完了時に hide() する。
-    let rect = visible_rect(&window, content_size, browser_width);
-    // index はレンダラーの BROWSERS 配列での位置（タブ選択やローディング通知と揃える）
-    let enabled = shared.state.lock().unwrap().enabled_browsers.clone();
-    let mut created_count = 0;
-    for (index, def) in defs.iter().enumerate() {
-        if enabled.get(&def.id) != Some(&true) {
-            continue;
-        }
-        log::info!("AI WebView を生成: {}", def.id);
-        created_count += 1;
-        let url: Url = def.url.parse().map_err(|e| format!("{}: {e}", def.url))?;
-        let builder = WebviewBuilder::new(view_label(&def.id), WebviewUrl::External(url))
-            .on_page_load(move |webview, payload| {
-                on_service_page_load(&webview, index, payload.event(), payload.url());
-            })
-            // OAuth のポップアップなどが動くよう、window.open は WebView の既定動作に任せる
-            // （Electron 版も WebContentsView の window.open は既定動作だった）
-            .on_new_window(|_url, _features| NewWindowResponse::Allow);
-        // メイン文書だけでなく、子フレームにも表示用CSSを適用する。
-        #[cfg(target_os = "linux")]
-        let builder = builder.initialization_script_for_all_frames(include_str!(
-            "../scripts/hide-chat-scrollbars.js"
-        ));
-        #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
-        let builder =
-            builder.initialization_script_for_all_frames(crate::clipboard_diag::SCRIPT);
-        window
-            .add_child(with_browser_args(builder), rect.position, rect.size)
-            .map_err(|e| format!("{}: {e}", def.id))?;
-        #[cfg(target_os = "linux")]
-        if let Some(webview) = service_webview(app, &def.id) {
-            set_service_bounds(&webview, rect)?;
-            #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
-            crate::clipboard_diag::attach(&webview, &def.id).map_err(|e| e.to_string())?;
-        }
+    if service_webview(app, &def.id).is_some() {
+        return Ok(());
     }
 
-    log::info!("起動時の AI WebView: {} 個", created_count);
+    // 初期ロードは表示サイズで行う。極小サイズで読み込むと
+    // Cloudflare などの判定が失敗することがあったため（Electron 版と同じ方針）。
+    let rect = visible_rect(&window, content_size, browser_width);
+    log::info!("AI WebView を生成: {}", def.id);
+    let url: Url = url.parse().map_err(|e| format!("{url}: {e}"))?;
+    // index はレンダラーの BROWSERS 配列での位置（タブ選択やローディング通知と揃える）
+    let builder = WebviewBuilder::new(view_label(&def.id), WebviewUrl::External(url))
+        .on_page_load(move |webview, payload| {
+            on_service_page_load(&webview, index, payload.event(), payload.url());
+        })
+        // OAuth のポップアップなどが動くよう、window.open は WebView の既定動作に任せる
+        // （Electron 版も WebContentsView の window.open は既定動作だった）
+        .on_new_window(|_url, _features| NewWindowResponse::Allow);
+    // メイン文書だけでなく、子フレームにも表示用CSSを適用する。
+    #[cfg(target_os = "linux")]
+    let builder = builder
+        .initialization_script_for_all_frames(include_str!("../scripts/hide-chat-scrollbars.js"));
+    #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
+    let builder = builder.initialization_script_for_all_frames(crate::clipboard_diag::SCRIPT);
+    let webview = window
+        .add_child(with_browser_args(builder), rect.position, rect.size)
+        .map_err(|e| format!("{}: {e}", def.id))?;
+    set_service_bounds(&webview, rect)?;
+    #[cfg(all(target_os = "linux", feature = "clipboard-diagnostics"))]
+    crate::clipboard_diag::attach(&webview, &def.id).map_err(|e| e.to_string())?;
 
     // 生成中に別タブが選ばれていた場合に備えて表示を揃える
     apply_visibility(app)?;
+    emit_loaded_services(app);
+    Ok(())
+}
+
+/// チェックが外れたサービスを休ませる。WebView を閉じてメモリを空ける。
+/// ログイン情報は WebView のデータに残るので、次に読み込んだときもログインしたままになる。
+pub fn sleep_disabled<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
+    let shared = app.state::<Shared>();
+    let enabled = shared.state.lock().unwrap().enabled_browsers.clone();
+    let defs = shared.views.lock().unwrap().defs.clone();
+    for (index, def) in defs.iter().enumerate() {
+        if enabled.get(&def.id) != Some(&false) {
+            continue;
+        }
+        let Some(webview) = service_webview(app, &def.id) else {
+            continue;
+        };
+        webview.close().map_err(|e| e.to_string())?;
+        #[cfg(target_os = "linux")]
+        crate::linux_layout::forget(app, view_label(&def.id));
+        log::info!("AI WebView を休眠: {}", def.id);
+        // 読み込みの途中で閉じても、読み込み中の印が残らないようにする
+        let _ = app.emit_to(
+            crate::UI_WEBVIEW,
+            "loading-status",
+            json!({ "index": index, "isLoading": false }),
+        );
+    }
+    emit_loaded_services(app);
     Ok(())
 }
 
@@ -468,16 +515,20 @@ pub async fn diagnose_service<R: Runtime>(app: &AppHandle<R>, service_id: &str) 
     Ok(value)
 }
 
-/// 表示中のタブを再読み込みする。サービス外の URL にいる場合は何もしない（Electron 版と同じ）。
+/// 表示中のタブを再読み込みする。まだ読み込んでいなければ、ここで初めて読み込む。
+/// サービス外の URL にいる場合は何もしない（Electron 版と同じ）。
 pub fn reload_current<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let shared = app.state::<Shared>();
-    let def = {
+    let (index, def) = {
         let views = shared.views.lock().unwrap();
-        views.defs.get(views.current_index).cloned()
+        (views.current_index, views.defs.get(views.current_index).cloned())
     };
     let Some(def) = def else { return Ok(()) };
     let Some(webview) = service_webview(app, &def.id) else {
-        return Ok(());
+        if shared.state.lock().unwrap().enabled_browsers.get(&def.id) == Some(&false) {
+            return Ok(());
+        }
+        return wake(app, index);
     };
     let url = webview.url().map(|u| u.to_string()).unwrap_or_default();
     if def.matches(&url) {
@@ -486,7 +537,7 @@ pub fn reload_current<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     Ok(())
 }
 
-/// 全タブを初期 URL に戻す。
+/// 読み込んである全タブを初期 URL に戻す。休んでいるものは起こさない。
 pub fn reload_all<R: Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     let shared = app.state::<Shared>();
     let defs = shared.views.lock().unwrap().defs.clone();
@@ -531,6 +582,22 @@ mod tests {
         assert!(wrapped.starts_with("(function(){try{"));
         assert!(wrapped.contains("var a = 1;"));
         assert!(wrapped.ends_with("})()"));
+    }
+
+    #[test]
+    fn resumes_last_page_only_inside_the_service() {
+        let def = BrowserDef {
+            id: "CLAUDE".into(),
+            label: "Claude".into(),
+            index: 2,
+            url: "https://claude.ai/".into(),
+            url_patterns: vec!["claude.ai".into()],
+        };
+        let chat = "https://claude.ai/chat/abc".to_string();
+        let login = "https://accounts.google.com/signin".to_string();
+        assert_eq!(resume_url(&def, Some(&chat)), chat);
+        assert_eq!(resume_url(&def, Some(&login)), def.url);
+        assert_eq!(resume_url(&def, None), def.url);
     }
 
     #[test]

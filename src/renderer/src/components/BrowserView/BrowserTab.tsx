@@ -10,6 +10,8 @@ interface BrowserTabProps {
   index: number;
   label: string;
   loading: boolean;
+  /** まだ読み込んでいない、または休ませた AI。薄く表示する */
+  sleeping: boolean;
   onClick: (event: React.MouseEvent, index: number) => void;
   icon?: ComponentType<SvgIconProps> | null;
   tabId?: string;
@@ -23,6 +25,7 @@ export const BrowserTab = ({
   index,
   label,
   loading,
+  sleeping,
   onClick,
   icon: IconComponent,
   isTerminal,
@@ -109,7 +112,7 @@ export const BrowserTab = ({
             ? '64px !important'
             : 'auto !important',
         width: hasIcon && !isEditingBrowserShow ? '64px !important' : undefined,
-        opacity: enabled || isEditingBrowserShow ? 1 : 0.7,
+        opacity: sleeping ? 0.45 : 1,
       }}
     />
   );

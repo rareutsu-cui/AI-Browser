@@ -19,7 +19,7 @@ export interface UpdateInfo {
 
 // 独自版の改訂番号（v2.0.4-linux.3 の 3）。リリースごとに 1 つ上げる。
 // アプリのバージョンは 2.0.4 のままなので、ここで区別する
-export const LINUX_REVISION = 3;
+export const LINUX_REVISION = 4;
 
 // タグ v2.0.4-linux.3 を、比べやすい 2.0.4.3 にする。読めないタグは null
 export const versionFromTag = (tag: string): string | null => {

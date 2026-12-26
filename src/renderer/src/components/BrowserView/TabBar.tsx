@@ -53,6 +53,7 @@ export function TabBar({
   onTabReorder,
 }: TabBarProps) {
   const browserLoadings = useBrowserLoadingStore((s) => s.browserLoadings);
+  const loadedBrowserIds = useBrowserLoadingStore((s) => s.loadedBrowserIds);
   const theme = useTheme();
 
   const sensors = useSensors(
@@ -153,6 +154,10 @@ export function TabBar({
                         tab.type === 'browser'
                           ? (browserLoadings[tab.id] ?? false)
                           : false
+                      }
+                      sleeping={
+                        tab.type === 'browser' &&
+                        !loadedBrowserIds.includes(tab.id)
                       }
                       onClick={onTabChange}
                       icon={tab.IconComponent ?? null}
